@@ -3196,11 +3196,48 @@ mainOn("clip_history_open_dir", () => {
     void shell.openPath(dir);
 });
 
+let settingGlassMaterial: "acrylic" | "mica" | "tabbed" = "acrylic";
+let settingGlassRefreshTimer: NodeJS.Timeout | null = null;
+
+function refreshWinGlassComposition(win: BrowserWindow) {
+    if (process.platform !== "win32" || win.isDestroyed()) return;
+    try {
+        win.webContents.invalidate();
+        if (
+            settingGlassRefreshTimer ||
+            win.isMaximized() ||
+            win.isMinimized() ||
+            win.isFullScreen()
+        ) {
+            return;
+        }
+        const b = win.getBounds();
+        win.setBounds({ ...b, width: b.width + 1 });
+        settingGlassRefreshTimer = setTimeout(() => {
+            settingGlassRefreshTimer = null;
+            if (win.isDestroyed()) return;
+            try {
+                if (
+                    !win.isMaximized() &&
+                    !win.isMinimized() &&
+                    !win.isFullScreen()
+                ) {
+                    win.setBounds(b);
+                }
+                win.webContents.invalidate();
+            } catch {}
+        }, 32);
+    } catch {}
+}
+
 mainOn("setting_glass_material", ([material]) => {
     if (!settingWindow || settingWindow.isDestroyed()) return;
+    if (material === settingGlassMaterial) return;
+    settingGlassMaterial = material;
     if (process.platform === "win32") {
         try {
             settingWindow.setBackgroundMaterial(material);
+            refreshWinGlassComposition(settingWindow);
         } catch (err) {
             console.warn("setBackgroundMaterial failed:", err);
         }
@@ -4250,14 +4287,18 @@ async function createSettingWindow() {
         if (settingWindow.isMinimized()) settingWindow.restore();
         settingWindow.show();
         settingWindow.focus();
+        refreshWinGlassComposition(settingWindow);
         return;
     }
     const baseCfg = baseWinConfig();
     const isWin = process.platform === "win32";
     const isMacOs = process.platform === "darwin";
     const isDark = nativeTheme.shouldUseDarkColors;
+    settingGlassMaterial = "acrylic";
     const win = new BrowserWindow({
         ...baseCfg,
+        show: false,
+        paintWhenInitiallyHidden: true,
         minWidth: 780,
         width: 1100,
         height: 750,
@@ -4265,6 +4306,7 @@ async function createSettingWindow() {
         titleBarStyle: isWin || isMacOs ? "hidden" : "default",
         ...(isWin
             ? {
+                  thickFrame: true,
                   backgroundMaterial: "acrylic" as const,
                   titleBarOverlay: {
                       color: "#00000000",
@@ -4283,6 +4325,23 @@ async function createSettingWindow() {
     });
     settingWindow = win;
 
+    let shown = false;
+    const revealSettingWindow = () => {
+        if (shown || win.isDestroyed()) return;
+        shown = true;
+        win.show();
+        win.focus();
+        if (isWin) {
+            setTimeout(() => refreshWinGlassComposition(win), 48);
+        }
+    };
+    const revealTimer = setTimeout(revealSettingWindow, 900);
+    win.once("ready-to-show", () => {
+        clearTimeout(revealTimer);
+        revealSettingWindow();
+    });
+    win.on("restore", () => refreshWinGlassComposition(win));
+
     const syncOverlayTheme = () => {
         if (!isWin || win.isDestroyed()) return;
         try {
@@ -4293,10 +4352,12 @@ async function createSettingWindow() {
                     : "#0f172a",
                 height: 36,
             });
+            refreshWinGlassComposition(win);
         } catch {}
     };
     nativeTheme.on("updated", syncOverlayTheme);
     win.on("closed", () => {
+        clearTimeout(revealTimer);
         nativeTheme.off("updated", syncOverlayTheme);
         if (settingWindow === win) settingWindow = null;
     });
@@ -4308,7 +4369,10 @@ async function createSettingWindow() {
     if (dev) win.webContents.openDevTools();
 
     win.webContents.on("did-finish-load", () => {
-        win.webContents.setZoomFactor(store.get("全局.缩放") || 1.0);
+        const zoom = store.get("全局.缩放") || 1.0;
+        if (zoom !== 1.0) win.webContents.setZoomFactor(zoom);
+        clearTimeout(revealTimer);
+        revealSettingWindow();
     });
 }
 

@@ -7584,7 +7584,11 @@ function syncLgModeThumb() {
     lgModeThumb.el.classList.add("ready");
 }
 
-function applyLiquidGlassMode(mode: LiquidGlassMode, notify = false) {
+function applyLiquidGlassMode(
+    mode: LiquidGlassMode,
+    notify = false,
+    syncNative = true,
+) {
     const valid = lgModes.find((m) => m.id === mode) ?? lgModes[0];
     activeLgMode = valid.id;
     document.documentElement.dataset.lgMode = valid.id;
@@ -7595,7 +7599,9 @@ function applyLiquidGlassMode(mode: LiquidGlassMode, notify = false) {
         btn.el.classList.toggle("active", id === valid.id);
     }
     syncLgModeThumb();
-    renderSend("setting_glass_material", [valid.material]);
+    if (syncNative) {
+        renderSend("setting_glass_material", [valid.material]);
+    }
     if (notify) {
         showToast(`${t("液态玻璃")}: ${valid.label}`, "info", 1200);
     }
@@ -7604,13 +7610,17 @@ function applyLiquidGlassMode(mode: LiquidGlassMode, notify = false) {
 for (const m of lgModes) {
     const b = button(m.label)
         .class("lg-mode-btn")
-        .on("click", () => applyLiquidGlassMode(m.id, true));
+        .on("click", () => applyLiquidGlassMode(m.id, true, true));
     lgModeButtons.set(m.id, b);
     lgSwitcher.add(b);
 }
-applyLiquidGlassMode(savedLgMode, false);
+const initialLgValid = lgModes.find((m) => m.id === savedLgMode) ?? lgModes[0];
+applyLiquidGlassMode(initialLgValid.id, false, false);
 requestAnimationFrame(() => {
     syncLgModeThumb();
+    if (initialLgValid.material !== "acrylic") {
+        renderSend("setting_glass_material", [initialLgValid.material]);
+    }
     setTimeout(syncLgModeThumb, 120);
 });
 window.addEventListener("resize", syncLgModeThumb);

@@ -201,7 +201,6 @@ body.lg-window-root kbd {
         transform 0.36s cubic-bezier(0.26, 1.32, 0.44, 1),
         height 0.24s var(--ease-out-expo),
         opacity 0.2s ease;
-    will-change: transform, height;
 }
 
 .lg-nav-pill::after {
@@ -372,7 +371,6 @@ body.lg-window-root kbd {
         transform 0.34s cubic-bezier(0.28, 1.32, 0.46, 1),
         width 0.28s var(--ease-out-expo),
         opacity 0.18s ease;
-    will-change: transform, width;
 }
 
 .lg-mode-thumb.ready {
@@ -684,16 +682,19 @@ input[type="checkbox"][data-xtype="switch"]:checked:active::after {
         inset 0 1px 0 var(--lg-rim-top) !important;
     cursor: pointer;
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
     transform: translate3d(0, 12px, 0) scale(0.88);
     transition:
         opacity 0.22s ease,
+        visibility 0.22s ease,
         transform 0.3s cubic-bezier(0.28, 1.32, 0.48, 1),
         background-color 0.18s ease !important;
 }
 
 .lg-scroll-top.visible {
     opacity: 1;
+    visibility: visible;
     pointer-events: auto;
     transform: translate3d(0, 0, 0) scale(1);
 }
