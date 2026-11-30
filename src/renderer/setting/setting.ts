@@ -435,7 +435,7 @@ const s: Partial<settingItem<SettingPath>> = {
             function x() {
                 return input()
                     .bindSet((v: number[], el) => {
-                        el.value = v.join(", ");
+                        el.value = (Array.isArray(v) ? v : []).join(", ");
                         i();
                     })
                     .bindGet((el) =>
@@ -1742,7 +1742,7 @@ const s: Partial<settingItem<SettingPath>> = {
                 .class(blockSetting)
                 .bindGet((el) => el.value.split("\n").filter((i) => i !== ""))
                 .bindSet((v: typeof _v, el) => {
-                    el.value = v.join("\n");
+                    el.value = (Array.isArray(v) ? v : []).join("\n");
                 }),
     },
     "主搜索功能.剪贴板选区搜索": {
@@ -6924,6 +6924,21 @@ inlineIconEl("search", 16)
         pointerEvents: "none",
     })
     .addInto(searchWrap);
+let cachedSettingFuse: Fuse<[string, { name: string; desc?: string }]> | null =
+    null;
+function getSettingFuse() {
+    if (!cachedSettingFuse) {
+        const entries = [...Object.entries(s), ...Object.entries(xs)].filter(
+            ([, v]) => Boolean(v),
+        ) as [string, { name: string; desc?: string }][];
+        cachedSettingFuse = new Fuse(entries, {
+            keys: ["1.name", "1.desc"],
+            threshold: 0.38,
+        });
+    }
+    return cachedSettingFuse;
+}
+
 const searchI = input()
     .class("lg-search-capsule")
     .attr({ placeholder: t("搜索设置项、功能或快捷键...") })
@@ -6943,14 +6958,9 @@ const searchI = input()
             showPage(main.at(Number(sideBarG.get())));
             return;
         }
-        const fuse = new Fuse(
-            Object.assign(Object.entries(s), Object.entries(xs)),
-            {
-                keys: ["1.name", "1.desc"],
-            },
-        );
-
-        const l = fuse.search(searchI.gv).map((i) => i.item[0]);
+        const l = getSettingFuse()
+            .search(searchI.gv)
+            .map((i) => i.item[0]);
         searchCountBadge
             .sv(`${l.length} ${t("项")}`)
             .style({ display: "inline-flex" });
@@ -7007,9 +7017,29 @@ const lgModes: {
 const savedLgMode = (localStorage.getItem("pun_lg_mode") ||
     "clear") as LiquidGlassMode;
 const lgModeButtons = new Map<LiquidGlassMode, ReturnType<typeof button>>();
+let activeLgMode: LiquidGlassMode = savedLgMode;
+
+const lgSwitcher = view("x")
+    .class("lg-mode-switcher", "lg-nodrag")
+    .attr({ title: t("切换设置窗口液态玻璃通透度") })
+    .addInto(searchBar);
+const lgModeThumb = view().class("lg-mode-thumb").addInto(lgSwitcher);
+
+function syncLgModeThumb() {
+    const activeBtn = lgModeButtons.get(activeLgMode)?.el;
+    if (!activeBtn || activeBtn.offsetWidth === 0) return;
+    const left = activeBtn.offsetLeft;
+    const width = activeBtn.offsetWidth;
+    lgModeThumb.style({
+        transform: `translate3d(${left}px, 0, 0)`,
+        width: `${width}px`,
+    });
+    lgModeThumb.el.classList.add("ready");
+}
 
 function applyLiquidGlassMode(mode: LiquidGlassMode, notify = false) {
-    const valid = lgModes.find((m) => m.id === mode) ?? lgModes[1];
+    const valid = lgModes.find((m) => m.id === mode) ?? lgModes[0];
+    activeLgMode = valid.id;
     document.documentElement.dataset.lgMode = valid.id;
     try {
         localStorage.setItem("pun_lg_mode", valid.id);
@@ -7017,16 +7047,13 @@ function applyLiquidGlassMode(mode: LiquidGlassMode, notify = false) {
     for (const [id, btn] of lgModeButtons) {
         btn.el.classList.toggle("active", id === valid.id);
     }
+    syncLgModeThumb();
     renderSend("setting_glass_material", [valid.material]);
     if (notify) {
         showToast(`${t("液态玻璃")}: ${valid.label}`, "info", 1200);
     }
 }
 
-const lgSwitcher = view("x")
-    .class("lg-mode-switcher", "lg-nodrag")
-    .attr({ title: t("切换设置窗口液态玻璃通透度") })
-    .addInto(searchBar);
 for (const m of lgModes) {
     const b = button(m.label)
         .class("lg-mode-btn")
@@ -7035,6 +7062,11 @@ for (const m of lgModes) {
     lgSwitcher.add(b);
 }
 applyLiquidGlassMode(savedLgMode, false);
+requestAnimationFrame(() => {
+    syncLgModeThumb();
+    setTimeout(syncLgModeThumb, 120);
+});
+window.addEventListener("resize", syncLgModeThumb);
 
 window.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -7046,6 +7078,20 @@ window.addEventListener("keydown", (e) => {
         searchClearBtn.style({ display: "none" });
         searchCountBadge.style({ display: "none" });
         showPage(main.at(Number(sideBarG.get())));
+        searchI.el.blur();
+    } else if (
+        e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        (e.key === "ArrowUp" || e.key === "ArrowDown")
+    ) {
+        e.preventDefault();
+        const cur = Number(sideBarG.get()) || 0;
+        const next =
+            e.key === "ArrowDown"
+                ? (cur + 1) % main.length
+                : (cur - 1 + main.length) % main.length;
+        jumpToPage(next);
     }
 });
 const mainViewP = view().addInto().class("lg-canvas").style({
@@ -7054,6 +7100,21 @@ const mainViewP = view().addInto().class("lg-canvas").style({
     flexGrow: "1",
 });
 mainViewP.add(searchBar);
+
+const scrollTopBtn = button(inlineIconEl("up", 16))
+    .class("lg-scroll-top", "pun-no-icon-box")
+    .attr({ title: t("返回顶部") })
+    .on("click", () => {
+        mainViewP.el.scrollTo({ top: 0, behavior: "smooth" });
+    })
+    .addInto();
+
+const syncScrollUi = () => {
+    const st = mainViewP.el.scrollTop;
+    searchBar.el.classList.toggle("scrolled", st > 14);
+    scrollTopBtn.el.classList.toggle("visible", st > 260);
+};
+mainViewP.el.addEventListener("scroll", syncScrollUi, { passive: true });
 const mainView = view().addInto(mainViewP).style({
     maxWidth: "840px",
     margin: "0 auto",

@@ -189,18 +189,32 @@ body.lg-window-root kbd {
     pointer-events: none;
     z-index: 0;
     opacity: 0;
+    overflow: hidden;
     background: var(--lg-glass-pill-active);
-    backdrop-filter: blur(20px) saturate(190%);
+    backdrop-filter: blur(22px) saturate(200%);
     border: 1px solid var(--lg-rim-top);
     box-shadow:
-        0 6px 18px rgba(0, 0, 0, 0.14),
+        0 8px 22px rgba(0, 0, 0, 0.16),
         inset 0 1px 0 var(--lg-rim-top),
-        inset 0 -1px 0 rgba(255, 255, 255, 0.14);
+        inset 0 -1px 0 rgba(255, 255, 255, 0.18);
     transition:
-        transform 0.34s cubic-bezier(0.28, 1.28, 0.48, 1),
+        transform 0.36s cubic-bezier(0.26, 1.32, 0.44, 1),
         height 0.24s var(--ease-out-expo),
-        opacity 0.18s ease;
+        opacity 0.2s ease;
     will-change: transform, height;
+}
+
+.lg-nav-pill::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.28) 0%,
+        rgba(255, 255, 255, 0.04) 48%,
+        transparent 100%
+    );
+    pointer-events: none;
 }
 
 .lg-nav-pill.ready {
@@ -240,7 +254,7 @@ body.lg-window-root kbd {
     display: none !important;
 }
 
-/* 顶部无边框可拖拽液态胶囊控制条 */
+/* 顶部无边框可拖拽液态胶囊控制条（滚动时自动柔和羽化承托） */
 .lg-topbar {
     -webkit-app-region: drag;
     position: sticky !important;
@@ -254,6 +268,38 @@ body.lg-window-root kbd {
     align-items: center;
     justify-content: center;
     gap: 10px;
+    transition: background 0.26s var(--ease-out-expo);
+}
+
+.lg-topbar::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -14px 0;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(
+        180deg,
+        rgba(0, 0, 0, 0.16) 0%,
+        rgba(0, 0, 0, 0.06) 64%,
+        transparent 100%
+    );
+    transition: opacity 0.28s var(--ease-out-expo);
+    z-index: -1;
+}
+
+@media (prefers-color-scheme: light) {
+    .lg-topbar::before {
+        background: linear-gradient(
+            180deg,
+            rgba(255, 255, 255, 0.42) 0%,
+            rgba(255, 255, 255, 0.16) 64%,
+            transparent 100%
+        );
+    }
+}
+
+.lg-topbar.scrolled::before {
+    opacity: 1;
 }
 
 .lg-topbar .lg-nodrag,
@@ -290,8 +336,9 @@ body.lg-window-root kbd {
         inset 0 1px 0 var(--lg-rim-top) !important;
 }
 
-/* 液态玻璃三档胶囊切换器（高对比纯白高亮胶囊） */
+/* 液态玻璃三档胶囊切换器（带弹性滑移液态拇指胶囊） */
 .lg-mode-switcher {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 2px;
@@ -304,9 +351,37 @@ body.lg-window-root kbd {
         var(--lg-shadow-soft),
         inset 0 1px 0 var(--lg-rim-top);
     flex-shrink: 0;
+    isolation: isolate;
+}
+
+.lg-mode-thumb {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 0;
+    border-radius: 999px;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0;
+    background: var(--lg-glass-pill-active);
+    border: 1px solid var(--lg-rim-top);
+    box-shadow:
+        0 4px 12px rgba(0, 0, 0, 0.18),
+        inset 0 1px 0 var(--lg-rim-top);
+    transition:
+        transform 0.34s cubic-bezier(0.28, 1.32, 0.46, 1),
+        width 0.28s var(--ease-out-expo),
+        opacity 0.18s ease;
+    will-change: transform, width;
+}
+
+.lg-mode-thumb.ready {
+    opacity: 1;
 }
 
 .lg-mode-btn {
+    position: relative;
+    z-index: 1;
     height: 30px !important;
     padding: 0 12px !important;
     border-radius: 999px !important;
@@ -317,23 +392,25 @@ body.lg-window-root kbd {
     font-weight: 600 !important;
     color: var(--font-color-l) !important;
     cursor: pointer;
+    box-shadow: none !important;
     transition:
-        background-color 0.2s ease,
         color 0.2s ease,
-        box-shadow 0.22s var(--ease-out-expo),
         transform 0.18s var(--ease-spring) !important;
 }
 
 .lg-mode-btn:hover {
     color: var(--lg-active-text) !important;
+    background: transparent !important;
+}
+
+.lg-mode-btn:active {
+    transform: scale(0.95) !important;
 }
 
 .lg-mode-btn.active {
-    background: var(--lg-glass-pill-active) !important;
+    background: transparent !important;
     color: var(--lg-active-text) !important;
-    box-shadow:
-        0 3px 10px rgba(0, 0, 0, 0.16),
-        inset 0 1px 0 var(--lg-rim-top) !important;
+    box-shadow: none !important;
 }
 
 /* 纯净无色透明液态玻璃卡片与容器 */
@@ -362,6 +439,7 @@ body.lg-window-root kbd {
 
 .lg-tile {
     position: relative;
+    overflow: hidden;
     background: var(--lg-glass-tile) !important;
     backdrop-filter: blur(22px) saturate(185%) !important;
     border: 1px solid var(--lg-rim-side) !important;
@@ -371,19 +449,47 @@ body.lg-window-root kbd {
         0 6px 18px rgba(0, 0, 0, 0.09),
         inset 0 1px 0 var(--lg-rim-top),
         inset 0 -1px 0 var(--lg-rim-bottom) !important;
+    transition:
+        transform 0.26s var(--ease-spring),
+        background-color 0.2s ease,
+        border-color 0.22s ease,
+        box-shadow 0.26s var(--ease-out-expo) !important;
+}
+
+/* 细微玻璃切面掠光扫过（无圆圈光晕） */
+.lg-tile::after {
+    content: "";
+    position: absolute;
+    top: -10%;
+    left: -85%;
+    width: 52%;
+    height: 120%;
+    background: linear-gradient(
+        90deg,
+        transparent,
+        rgba(255, 255, 255, 0.14),
+        transparent
+    );
+    transform: skewX(-22deg);
+    pointer-events: none;
+    transition: left 0.65s var(--ease-out-expo);
 }
 
 .lg-tile:hover {
     background: var(--lg-glass-hover) !important;
     border-color: var(--lg-rim-top) !important;
-    transform: translateY(-2px) !important;
+    transform: translateY(-2.5px) !important;
     box-shadow:
         0 14px 30px rgba(0, 0, 0, 0.18),
         inset 0 1px 0 var(--lg-rim-top) !important;
 }
 
+.lg-tile:hover::after {
+    left: 135%;
+}
+
 .lg-tile:active {
-    transform: scale(0.98) !important;
+    transform: translateY(0) scale(0.978) !important;
 }
 
 /* 品牌卡独立样式（禁止上浮和被压缩） */
@@ -552,6 +658,52 @@ input[type="checkbox"][data-xtype="switch"]:checked:active::after {
 
 .lg-canvas {
     background: transparent !important;
+    scroll-behavior: smooth;
+}
+
+/* 悬浮液态玻璃回到顶部胶囊 */
+.lg-scroll-top {
+    position: fixed;
+    right: 26px;
+    bottom: 24px;
+    z-index: 30;
+    width: 40px !important;
+    height: 40px !important;
+    padding: 0 !important;
+    border-radius: 999px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: var(--lg-glass-pill-active) !important;
+    backdrop-filter: var(--lg-blur) !important;
+    border: 1px solid var(--lg-rim-top) !important;
+    outline: none !important;
+    color: var(--lg-active-text) !important;
+    box-shadow:
+        var(--lg-shadow),
+        inset 0 1px 0 var(--lg-rim-top) !important;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate3d(0, 12px, 0) scale(0.88);
+    transition:
+        opacity 0.22s ease,
+        transform 0.3s cubic-bezier(0.28, 1.32, 0.48, 1),
+        background-color 0.18s ease !important;
+}
+
+.lg-scroll-top.visible {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1);
+}
+
+.lg-scroll-top:hover {
+    transform: translate3d(0, -2px, 0) scale(1.06);
+}
+
+.lg-scroll-top:active {
+    transform: translate3d(0, 0, 0) scale(0.94);
 }
 
 /* macOS 原生红黄绿交通灯安全区与居中顶栏适配（与 Windows 观感完全一致） */

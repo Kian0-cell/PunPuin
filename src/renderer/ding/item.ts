@@ -535,17 +535,24 @@ export function createDingItem(opts: DingItemOptions): DingItem {
         position: "absolute",
         top: 0,
         left: 0,
+        padding: "6px",
+        boxSizing: "border-box",
         zIndex: 2,
+        pointerEvents: "none",
     });
     const toolBarC = view("x")
         .attr({ id: "tool_bar_c" })
         .style({
-            padding: "4px",
+            padding: "4px 8px",
             gap: "4px",
             boxSizing: "border-box",
             width: "100%",
+            borderRadius: "999px",
             alignItems: "center",
             userSelect: "none",
+            pointerEvents: "auto",
+            transition:
+                "transform 0.28s cubic-bezier(0.22, 1.18, 0.36, 1), opacity 0.2s ease",
         })
         .class(Class.glassBar)
         .class(toolBarIClass)
@@ -555,18 +562,19 @@ export function createDingItem(opts: DingItemOptions): DingItem {
             if (v.show !== undefined)
                 el.setAttribute("data-show", String(v.show));
             if (el.getAttribute("data-force-show") === "true") {
-                el.style.transform = "translateY(0)";
+                el.style.transform = "translate3d(0, 0, 0) scale(1)";
                 el.style.opacity = "1";
+                el.style.pointerEvents = "auto";
             } else {
                 const visible = el.getAttribute("data-show") === "true";
                 el.style.transform = visible
-                    ? "translateY(0)"
-                    : "translateY(-108%)";
+                    ? "translate3d(0, 0, 0) scale(1)"
+                    : "translate3d(0, -120%, 0) scale(0.96)";
                 el.style.opacity = visible ? "1" : "0";
+                el.style.pointerEvents = visible ? "auto" : "none";
             }
         })
-        .sv({ show: false })
-        .class(Class.transition);
+        .sv({ show: false });
     toolBar.add(toolBarC);
 
     // 原生拖动：整个贴图可以拖动，顶栏不拖动，保证按钮可点、鼠标移到顶部能唤出顶栏

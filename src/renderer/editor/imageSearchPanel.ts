@@ -196,6 +196,14 @@ export function createImageSearchStudio(
         reader.readAsDataURL(file);
     }
 
+    window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && isVisible()) {
+            e.preventDefault();
+            hide();
+            cb.onCloseStudio();
+        }
+    });
+
     window.addEventListener("paste", (e) => {
         if (!isVisible()) return;
         const items = e.clipboardData?.items;

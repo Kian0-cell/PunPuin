@@ -333,30 +333,30 @@ body input {
 
 .side_select_menu {
     background: var(--bar-bg);
-    backdrop-filter: var(--blur) saturate(185%);
+    backdrop-filter: blur(30px) saturate(200%);
     border: 1px solid var(--glass-border);
     box-shadow:
-        var(--shadow-lg),
+        0 18px 42px rgba(2, 6, 23, 0.36),
         inset 0 1px 0 var(--glass-highlight);
-    border-radius: 11px;
-    padding: 4px;
-    min-width: 116px;
-    animation: punPopoverIn 0.16s var(--ease-out-expo);
+    border-radius: 16px;
+    padding: 5px;
+    min-width: 120px;
+    animation: punPopoverIn 0.2s cubic-bezier(0.22, 1.18, 0.36, 1);
     & > * {
         color: var(--font-color);
         transition:
             background-color 0.14s ease,
-            transform 0.14s ease;
+            transform 0.16s var(--ease-spring);
         font-size: 13px;
         font-weight: 500;
-        border-radius: 7px;
-        padding: 6px 10px;
+        border-radius: 999px;
+        padding: 6px 12px;
         cursor: pointer;
         &:hover {
             background-color: var(--hover-color);
         }
         &:active {
-            transform: scale(0.97);
+            transform: scale(0.96);
         }
     }
     & > .selected {
@@ -913,22 +913,26 @@ body input {
     background-color: var(--emphasis-color);
 }
 
-/* 元素属性浮卡 */
+/* 元素属性液态玻璃浮卡 */
 #element_bar {
     position: fixed;
     left: 0;
     top: 0;
     z-index: 101;
     display: none;
-    width: min(272px, calc(100vw - 16px));
+    width: min(276px, calc(100vw - 16px));
     min-width: 0;
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - 16px);
-    padding: 10px !important;
+    padding: 11px 12px !important;
     overflow-x: hidden;
     overflow-y: auto;
-    border-radius: 13px;
-    animation: punPopoverIn 0.18s var(--ease-out-expo);
+    border-radius: 20px;
+    backdrop-filter: blur(30px) saturate(200%);
+    box-shadow:
+        0 20px 48px rgba(2, 6, 23, 0.38),
+        inset 0 1px 0 var(--glass-highlight);
+    animation: punPopoverIn 0.2s cubic-bezier(0.22, 1.18, 0.36, 1);
 }
 #element_bar_header {
     display: flex;
@@ -1509,8 +1513,8 @@ body input {
 }
 #clip_inline_bar .inline-btn {
     height: 26px;
-    padding: 0 10px;
-    border-radius: 7px;
+    padding: 0 11px;
+    border-radius: 999px;
     border: 1px solid var(--border-color);
     background: transparent;
     color: var(--font-color);
@@ -1523,7 +1527,7 @@ body input {
     transition:
         background-color 0.14s ease,
         border-color 0.14s ease,
-        transform 0.12s ease;
+        transform 0.16s var(--ease-spring);
 }
 #clip_inline_bar .inline-btn:hover {
     background: var(--hover-color);
