@@ -23,6 +23,7 @@ import type {
     translateWinType,
     功能,
 } from "../src/ShareTypes";
+import type { ClipHistoryAction, ClipHistoryEntry } from "./clipHistory";
 import type {
     ImageSearchBrowserUpload,
     ImageSearchRequest,
@@ -199,6 +200,23 @@ type Message = {
             | "image_search",
     ) => void;
     setting_glass_material: (material: "acrylic" | "mica" | "tabbed") => void;
+    clip_history_add: (data: {
+        dataUrl: string;
+        width?: number;
+        height?: number;
+        action: ClipHistoryAction;
+        savedPath?: string;
+    }) => void;
+    clip_history_list: () => ClipHistoryEntry[];
+    clip_history_copy: (id: string) => boolean;
+    clip_history_ding: (id: string) => boolean;
+    clip_history_save_as: (id: string) => string | null;
+    clip_history_search: (id: string) => boolean;
+    clip_history_ocr: (id: string) => boolean;
+    clip_history_delete: (id: string) => boolean;
+    clip_history_clear: () => number;
+    clip_history_open_dir: () => void;
+    clip_history_updated: () => void;
     github_download_asset: (data: {
         id: string;
         relPath: string;

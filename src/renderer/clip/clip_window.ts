@@ -1357,12 +1357,32 @@ async function closeWin() {
     renderSend("clip_close", []);
 }
 
+function recordClipHistory(
+    canvas: HTMLCanvasElement,
+    action: "copy" | "save" | "ding" | "ocr" | "search" | "long",
+    savedPath?: string,
+) {
+    try {
+        if (!canvas || canvas.width <= 0 || canvas.height <= 0) return;
+        renderSend("clip_history_add", [
+            {
+                dataUrl: canvas.toDataURL("image/png"),
+                width: canvas.width,
+                height: canvas.height,
+                action,
+                savedPath,
+            },
+        ]);
+    } catch {}
+}
+
 async function runOcr() {
     const type = ocr引擎.gv;
     const handled = await inlineOcr.runOcr(type);
+    const snap = getClipPhoto(true);
+    recordClipHistory(snap, "ocr");
     if (!handled) {
-        const c = getClipPhoto(true);
-        renderSend("clip_ocr", [c.toDataURL(), type]);
+        renderSend("clip_ocr", [snap.toDataURL(), type]);
         toolsX.close.f();
     }
 }
@@ -1377,6 +1397,7 @@ function runSearch() {
         return;
     }
     const c = getClipPhoto();
+    recordClipHistory(c, "search");
     renderSend("clip_search", [c.toDataURL(), type]);
     toolsX.close.f();
 }
@@ -2308,6 +2329,7 @@ async function runLiveDing() {
 // 钉在屏幕上
 function runDing() {
     const c = getClipPhoto();
+    recordClipHistory(c, "ding");
     const display = getNowScreen();
     renderSend("clip_ding", [
         c.toDataURL(),
@@ -2396,6 +2418,7 @@ async function translate() {
 // 复制
 async function runCopy() {
     const c = getClipPhoto();
+    recordClipHistory(c, "copy");
     const blob = await getBlob(c, "image/png");
     if (blob) await writeImage(blob);
     toolsX.close.f();
@@ -2477,6 +2500,7 @@ async function save(getPath: () => string) {
 
     fs.writeFile(message, dataBuffer, (err: Error | null) => {
         if (!err) {
+            recordClipHistory(nc, "save", message);
             renderSend("ok_save", [message]);
             toolsX.close.f();
         } else {

@@ -27,6 +27,10 @@ import {
     txt,
     view,
 } from "dkh-ui";
+import type {
+    ClipHistoryAction,
+    ClipHistoryEntry,
+} from "../../../lib/clipHistory";
 import { IMAGE_SEARCH_ENGINES } from "../../../lib/imageSearch";
 import type { GetValue, SettingPath } from "../../../lib/store/renderStore";
 import store from "../../../lib/store/renderStore";
@@ -2346,12 +2350,19 @@ const main: {
     desc?: string;
     items?: { title: string; desc?: string; settings: KeyPath[] }[];
     isMemo?: boolean;
+    isClipHistory?: boolean;
 }[] = [
     {
         pageName: "常用",
         icon: "star",
         desc: "快速触发截屏、贴图与常用核心设置",
         isMemo: true,
+    },
+    {
+        pageName: "截图历史",
+        icon: "img",
+        desc: "自动保存每一次复制、保存、贴图、快截与识别的真实截图，随时一键复用",
+        isClipHistory: true,
     },
     {
         pageName: "截屏",
@@ -6074,23 +6085,21 @@ function buildDashboardHero() {
         {
             label: renderModeLabels[renderMode] ?? renderMode,
             dot: "#38bdf8",
-            pageIdx: 1,
+            pageIdx: 2,
         },
         {
             label: isDirectML ? t("DirectML 显卡加速 OCR") : t("CPU 本地 OCR"),
             dot: "#10b981",
-            pageIdx: 3,
+            pageIdx: 4,
         },
         {
             label: `${t("以图搜图")}: ${t(imgEngineName)}`,
             dot: "#8b5cf6",
-            pageIdx: 10,
+            pageIdx: 11,
         },
         {
-            label: getSet("框选.识别窗口元素")
-                ? t("智能元素识别 · 开")
-                : t("智能元素识别 · 关"),
-            dot: getSet("框选.识别窗口元素") ? "#10b981" : "#94a3b8",
+            label: t("查看截图历史"),
+            dot: "#f59e0b",
             pageIdx: 1,
         },
     ];
@@ -6330,6 +6339,540 @@ function buildDashboardHero() {
     return hero;
 }
 
+let refreshClipHistoryPage: (() => Promise<void>) | null = null;
+
+function formatHistoryTime(ts: number): string {
+    const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (diffSec < 60) return t("刚刚");
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)} ${t("分钟前")}`;
+    const d = new Date(ts);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const today = new Date();
+    if (
+        d.getFullYear() === today.getFullYear() &&
+        d.getMonth() === today.getMonth() &&
+        d.getDate() === today.getDate()
+    ) {
+        return `${t("今天")} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+    return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatBytes(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024)
+        return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function filePathToUrl(filePath: string): string {
+    const normalized = filePath.replace(/\\/g, "/");
+    return encodeURI(
+        normalized.startsWith("/")
+            ? `file://${normalized}`
+            : `file:///${normalized}`,
+    );
+}
+
+const historyActionLabel: Record<ClipHistoryAction, string> = {
+    copy: "复制",
+    save: "保存",
+    ding: "贴图",
+    ocr: "文字识别",
+    search: "以图搜图",
+    quick_clip: "全屏快截",
+    long: "长截屏",
+    other: "截图",
+};
+
+function openHistoryLightbox(item: ClipHistoryEntry) {
+    const overlay = view("y").class("lg-lightbox").addInto();
+    const closeLightbox = () => {
+        window.removeEventListener("keydown", onEsc);
+        overlay.remove();
+    };
+    const onEsc = (e: KeyboardEvent) => {
+        if (e.key === "Escape") {
+            e.preventDefault();
+            closeLightbox();
+        }
+    };
+    window.addEventListener("keydown", onEsc);
+    overlay.on("click", (e) => {
+        if (e.target === overlay.el) closeLightbox();
+    });
+
+    const imgUrl = filePathToUrl(item.filePath);
+    const modal = view("y")
+        .class("lg-lightbox-card", "lg-surface")
+        .add([
+            view("x")
+                .style({
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: "10px",
+                })
+                .add([
+                    view("x", "wrap")
+                        .style({ alignItems: "center", gap: "8px" })
+                        .add([
+                            txt(t(historyActionLabel[item.action])).class(
+                                "pun-pill",
+                            ),
+                            txt(`${item.width} × ${item.height}`).class(
+                                "pun-pill",
+                            ),
+                            txt(formatBytes(item.sizeBytes)).class("pun-pill"),
+                            txt(formatHistoryTime(item.createdAt)).style({
+                                fontSize: "12px",
+                                color: cssColor.font.light,
+                            }),
+                        ]),
+                    button("×")
+                        .style({
+                            width: "32px",
+                            height: "32px",
+                            padding: "0",
+                            fontSize: "18px",
+                        })
+                        .on("click", closeLightbox),
+                ]),
+            view()
+                .class("lg-lightbox-stage")
+                .add(
+                    image(imgUrl, "preview").style({
+                        maxWidth: "100%",
+                        maxHeight: "66vh",
+                        objectFit: "contain",
+                        borderRadius: "12px",
+                    }),
+                ),
+            view("x", "wrap")
+                .style({ justifyContent: "center", gap: "8px" })
+                .add([
+                    button([inlineIconEl("copy", 14), txt(t("复制图片"), true)])
+                        .class("pun-btn-primary", "pun-no-icon-box")
+                        .style({
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "6px",
+                        })
+                        .on("click", async () => {
+                            const ok = await renderInvoke("clip_history_copy", [
+                                item.id,
+                            ]);
+                            if (ok)
+                                showToast(t("已复制截图到剪贴板"), "success");
+                        }),
+                    button([inlineIconEl("ding", 14), txt(t("贴图"), true)])
+                        .class("pun-no-icon-box")
+                        .style({
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "6px",
+                        })
+                        .on("click", async () => {
+                            const ok = await renderInvoke("clip_history_ding", [
+                                item.id,
+                            ]);
+                            if (ok) showToast(t("已贴图到桌面"), "success");
+                        }),
+                    button([
+                        inlineIconEl("search", 14),
+                        txt(t("以图搜图"), true),
+                    ])
+                        .class("pun-no-icon-box")
+                        .style({
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "6px",
+                        })
+                        .on("click", async () => {
+                            await renderInvoke("clip_history_search", [
+                                item.id,
+                            ]);
+                            closeLightbox();
+                        }),
+                    button([inlineIconEl("ocr", 14), txt(t("提取文字"), true)])
+                        .class("pun-no-icon-box")
+                        .style({
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "6px",
+                        })
+                        .on("click", async () => {
+                            await renderInvoke("clip_history_ocr", [item.id]);
+                            closeLightbox();
+                        }),
+                    button([inlineIconEl("save", 14), txt(t("另存为"), true)])
+                        .class("pun-no-icon-box")
+                        .style({
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "6px",
+                        })
+                        .on("click", async () => {
+                            const saved = await renderInvoke(
+                                "clip_history_save_as",
+                                [item.id],
+                            );
+                            if (saved) showToast(t("已保存"), "success");
+                        }),
+                ]),
+        ]);
+    overlay.add(modal);
+}
+
+function buildClipHistoryPage() {
+    const wrap = view("y").style({ gap: "14px" });
+    let allItems: ClipHistoryEntry[] = [];
+    let activeFilter: "all" | ClipHistoryAction = "all";
+
+    const countPill = txt(`0 ${t("张截图")}`).class("pun-pill");
+    const sizePill = txt("0 KB").class("pun-pill");
+
+    const filterDefs: { id: "all" | ClipHistoryAction; label: string }[] = [
+        { id: "all", label: t("全部") },
+        { id: "copy", label: t("复制") },
+        { id: "save", label: t("保存") },
+        { id: "ding", label: t("贴图") },
+        { id: "quick_clip", label: t("全屏快截") },
+        { id: "ocr", label: t("文字识别") },
+        { id: "search", label: t("以图搜图") },
+    ];
+    const filterButtons = new Map<
+        "all" | ClipHistoryAction,
+        ReturnType<typeof button>
+    >();
+
+    const filterRow = view("x", "wrap").style({ gap: "6px" });
+    for (const f of filterDefs) {
+        const b = button(f.label)
+            .class("lg-chip", "lg-hist-filter")
+            .on("click", () => {
+                activeFilter = f.id;
+                for (const [id, btn] of filterButtons) {
+                    btn.el.classList.toggle("active", id === activeFilter);
+                }
+                renderGrid();
+            });
+        if (f.id === "all") b.el.classList.add("active");
+        filterButtons.set(f.id, b);
+        filterRow.add(b);
+    }
+
+    const toolbar = view("y")
+        .class("lg-surface")
+        .style({ padding: "14px 16px", gap: "12px" })
+        .add([
+            view("x", "wrap")
+                .style({
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: "10px",
+                })
+                .add([
+                    view("x", "wrap")
+                        .style({ alignItems: "center", gap: "8px" })
+                        .add([countPill, sizePill]),
+                    view("x", "wrap")
+                        .style({ alignItems: "center", gap: "8px" })
+                        .add([
+                            button([
+                                inlineIconEl("file", 14),
+                                txt(t("打开文件夹"), true),
+                            ])
+                                .class("pun-no-icon-box")
+                                .style({
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "6px",
+                                    height: "32px",
+                                    fontSize: "12px",
+                                })
+                                .on("click", () =>
+                                    renderSend("clip_history_open_dir", []),
+                                ),
+                            button([
+                                inlineIconEl("reload", 14),
+                                txt(t("刷新"), true),
+                            ])
+                                .class("pun-no-icon-box")
+                                .style({
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "6px",
+                                    height: "32px",
+                                    fontSize: "12px",
+                                })
+                                .on("click", () => void loadHistory()),
+                            button([
+                                inlineIconEl("close", 14),
+                                txt(t("清空历史"), true),
+                            ])
+                                .class("pun-no-icon-box", "lg-hist-danger-btn")
+                                .style({
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "6px",
+                                    height: "32px",
+                                    fontSize: "12px",
+                                })
+                                .on("click", async () => {
+                                    if (allItems.length === 0) return;
+                                    const ok = await confirm(
+                                        t(
+                                            "确定清空全部截图历史记录及缓存图片吗？",
+                                        ),
+                                    );
+                                    if (!ok) return;
+                                    await renderInvoke(
+                                        "clip_history_clear",
+                                        [],
+                                    );
+                                    showToast(t("已清空截图历史"), "success");
+                                    await loadHistory();
+                                }),
+                        ]),
+                ]),
+            filterRow,
+        ]);
+
+    const gridWrap = view();
+
+    function renderGrid() {
+        gridWrap.clear();
+        const filtered =
+            activeFilter === "all"
+                ? allItems
+                : allItems.filter((i) => i.action === activeFilter);
+        const totalBytes = allItems.reduce((acc, i) => acc + i.sizeBytes, 0);
+        countPill.sv(`${allItems.length} ${t("张截图")}`);
+        sizePill.sv(formatBytes(totalBytes));
+
+        if (filtered.length === 0) {
+            gridWrap.add(
+                view("y")
+                    .class("lg-surface")
+                    .style({
+                        padding: "46px 24px",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        textAlign: "center",
+                        gap: "12px",
+                    })
+                    .add([
+                        inlineIconEl("img", 36).style({ opacity: 0.72 }),
+                        txt(
+                            allItems.length === 0
+                                ? t("暂无截图历史")
+                                : t("该分类下暂无截图"),
+                            true,
+                        ).style({ fontSize: "15px", fontWeight: 650 }),
+                        txt(
+                            t(
+                                "使用 F1 截图、全屏快截、复制、保存、贴图或 OCR 后，真实截图会自动收录在这里",
+                            ),
+                            true,
+                        ).style({
+                            fontSize: "12.5px",
+                            color: cssColor.font.light,
+                            maxWidth: "420px",
+                        }),
+                        button([
+                            inlineIconEl("rect_select", 15),
+                            txt(t("立即截一张"), true),
+                        ])
+                            .class("pun-btn-primary", "pun-no-icon-box")
+                            .style({
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "7px",
+                                marginTop: "4px",
+                            })
+                            .on("click", () =>
+                                renderSend("setting_quick_action", ["clip"]),
+                            ),
+                    ]),
+            );
+            return;
+        }
+
+        const grid = view().class("lg-history-grid");
+        for (const [idx, item] of filtered.entries()) {
+            const imgUrl = filePathToUrl(item.filePath);
+            const thumb = view()
+                .class("lg-history-thumb")
+                .attr({ title: t("点击查看大图预览") })
+                .add(
+                    image(imgUrl, "screenshot")
+                        .attr({ decoding: "async" })
+                        .class("lg-history-img"),
+                )
+                .on("click", () => openHistoryLightbox(item));
+
+            const actionBtn = (
+                icon: IconType,
+                labelText: string,
+                onClick: () => void,
+                danger = false,
+            ) =>
+                button(inlineIconEl(icon, 14))
+                    .class(
+                        "pun-no-icon-box",
+                        "lg-hist-icon-btn",
+                        ...(danger ? ["danger"] : []),
+                    )
+                    .attr({ title: labelText })
+                    .on("click", (e) => {
+                        e.stopPropagation();
+                        onClick();
+                    });
+
+            const card = view("y")
+                .class("lg-tile", "lg-history-card")
+                .style({
+                    animation: `punCardIn 0.24s var(--ease-out-expo) ${Math.min(idx * 24, 200)}ms both`,
+                })
+                .add([
+                    thumb,
+                    view("y")
+                        .style({ gap: "8px", padding: "10px 12px 12px" })
+                        .add([
+                            view("x")
+                                .style({
+                                    justifyContent: "space-between",
+                                    alignItems: "center",
+                                    gap: "6px",
+                                })
+                                .add([
+                                    txt(
+                                        t(historyActionLabel[item.action]),
+                                    ).class("pun-pill"),
+                                    txt(
+                                        formatHistoryTime(item.createdAt),
+                                    ).style({
+                                        fontSize: "11.5px",
+                                        color: cssColor.font.light,
+                                    }),
+                                ]),
+                            view("x")
+                                .style({
+                                    justifyContent: "space-between",
+                                    alignItems: "center",
+                                    fontSize: "11px",
+                                    color: cssColor.font.llight,
+                                    fontFamily: "var(--monospace)",
+                                })
+                                .add([
+                                    txt(`${item.width} × ${item.height}`),
+                                    txt(formatBytes(item.sizeBytes)),
+                                ]),
+                            view("x")
+                                .style({
+                                    gap: "5px",
+                                    justifyContent: "space-between",
+                                })
+                                .add([
+                                    actionBtn(
+                                        "copy",
+                                        t("复制图片"),
+                                        async () => {
+                                            const ok = await renderInvoke(
+                                                "clip_history_copy",
+                                                [item.id],
+                                            );
+                                            if (ok)
+                                                showToast(
+                                                    t("已复制截图到剪贴板"),
+                                                    "success",
+                                                );
+                                        },
+                                    ),
+                                    actionBtn(
+                                        "ding",
+                                        t("贴图到桌面"),
+                                        async () => {
+                                            const ok = await renderInvoke(
+                                                "clip_history_ding",
+                                                [item.id],
+                                            );
+                                            if (ok)
+                                                showToast(
+                                                    t("已贴图到桌面"),
+                                                    "success",
+                                                );
+                                        },
+                                    ),
+                                    actionBtn("search", t("以图搜图"), () => {
+                                        void renderInvoke(
+                                            "clip_history_search",
+                                            [item.id],
+                                        );
+                                    }),
+                                    actionBtn("ocr", t("提取文字"), () => {
+                                        void renderInvoke("clip_history_ocr", [
+                                            item.id,
+                                        ]);
+                                    }),
+                                    actionBtn("save", t("另存为"), async () => {
+                                        const saved = await renderInvoke(
+                                            "clip_history_save_as",
+                                            [item.id],
+                                        );
+                                        if (saved)
+                                            showToast(t("已保存"), "success");
+                                    }),
+                                    actionBtn(
+                                        "close",
+                                        t("删除"),
+                                        async () => {
+                                            await renderInvoke(
+                                                "clip_history_delete",
+                                                [item.id],
+                                            );
+                                            allItems = allItems.filter(
+                                                (x) => x.id !== item.id,
+                                            );
+                                            renderGrid();
+                                            showToast(
+                                                t("已删除该截图"),
+                                                "info",
+                                            );
+                                        },
+                                        true,
+                                    ),
+                                ]),
+                        ]),
+                ]);
+            grid.add(card);
+        }
+        gridWrap.add(grid);
+    }
+
+    async function loadHistory() {
+        try {
+            const list = await renderInvoke("clip_history_list", []);
+            allItems = Array.isArray(list) ? list : [];
+        } catch {
+            allItems = [];
+        }
+        renderGrid();
+    }
+
+    refreshClipHistoryPage = loadHistory;
+    wrap.add([toolbar, gridWrap]);
+    void loadHistory();
+    return wrap;
+}
+
+renderOn("clip_history_updated", () => {
+    const curPage = main.at(Number(sideBarG.get()));
+    if (curPage?.isClipHistory && refreshClipHistoryPage) {
+        void refreshClipHistoryPage();
+    }
+});
+
 let showPageSeq = 0;
 
 async function showPage(page: (typeof main)[0] | undefined) {
@@ -6352,6 +6895,10 @@ async function showPage(page: (typeof main)[0] | undefined) {
     mainView.add(header);
     if (page.isMemo) {
         mainView.add(buildDashboardHero());
+    }
+    if (page.isClipHistory) {
+        mainView.add(buildClipHistoryPage());
+        return;
     }
     if (page.settings && page.settings.length > 0) {
         const card = view("y").class(settingCardClass, "lg-surface");
@@ -7160,9 +7707,9 @@ function showContextMenu(e: MouseEvent) {
 
 const navGroupHeaders: Record<number, string> = {
     0: t("工作台"),
-    1: t("截屏与智能"),
-    5: t("效率工具"),
-    11: t("系统与外观"),
+    2: t("截屏与智能"),
+    6: t("效率工具"),
+    12: t("系统与外观"),
 };
 
 for (const [i, page] of main.entries()) {

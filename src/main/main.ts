@@ -51,6 +51,15 @@ import {
 } from "electron";
 import minimist from "minimist";
 import main from "xtranslator";
+import {
+    addClipHistory,
+    type ClipHistoryAction,
+    clearClipHistory,
+    deleteClipHistory,
+    getClipHistoryDir,
+    listClipHistory,
+    resolveClipHistoryFile,
+} from "../../lib/clipHistory";
 import { githubMirrorList } from "../../lib/github_mirror";
 import { runReverseImageSearch } from "../../lib/imageSearch";
 import type {
@@ -2735,9 +2744,17 @@ async function quickClip() {
     let copied = false;
     for (const c of (await screenShots()).screen) {
         const image: NativeImage = (await c.capture()).toNativeImage();
+        const imgSize = image.getSize();
+        const pngBuf = image.toPNG();
         if (store.get("快速截屏.模式") === "clip") {
             await writeImageToClipboard(image);
             copied = true;
+            recordClipHistoryBuffer(
+                pngBuf,
+                imgSize.width,
+                imgSize.height,
+                "quick_clip",
+            );
         } else if (
             store.get("快速截屏.模式") === "path" &&
             store.getString("快速截屏.路径")
@@ -2746,7 +2763,14 @@ async function quickClip() {
                 join(store.getString("快速截屏.路径"), `${getFileName()}.png`),
             );
             if (!image) return;
-            writeFileSync(filename, image.toPNG());
+            writeFileSync(filename, pngBuf);
+            recordClipHistoryBuffer(
+                pngBuf,
+                imgSize.width,
+                imgSize.height,
+                "quick_clip",
+                filename,
+            );
             noti(filename);
         }
     }
@@ -3054,6 +3078,124 @@ mainOn("setting_quick_action", ([action]) => {
         });
     }
 });
+function recordClipHistoryBuffer(
+    buffer: Buffer,
+    width: number,
+    height: number,
+    action: ClipHistoryAction,
+    savedPath?: string,
+) {
+    try {
+        const added = addClipHistory(app.getPath("userData"), {
+            buffer,
+            width,
+            height,
+            action,
+            savedPath,
+        });
+        if (added && settingWindow && !settingWindow.isDestroyed()) {
+            mainSend(settingWindow.webContents, "clip_history_updated", []);
+        }
+    } catch (err) {
+        console.warn("recordClipHistory failed:", err);
+    }
+}
+
+mainOn("clip_history_add", ([data]) => {
+    if (!data?.dataUrl) return;
+    const base64 = data.dataUrl.replace(/^data:image\/[\w.+-]+;base64,/, "");
+    const buf = Buffer.from(base64, "base64");
+    if (buf.length === 0) return;
+    let width = data.width || 0;
+    let height = data.height || 0;
+    if (!width || !height) {
+        const img = nativeImage.createFromBuffer(buf);
+        const sz = img.getSize();
+        width = sz.width;
+        height = sz.height;
+    }
+    recordClipHistoryBuffer(buf, width, height, data.action, data.savedPath);
+});
+
+mainHandle("clip_history_list", async () => {
+    return listClipHistory(app.getPath("userData"));
+});
+
+mainHandle("clip_history_copy", async ([id]) => {
+    const item = resolveClipHistoryFile(app.getPath("userData"), id);
+    if (!item) return false;
+    const img = nativeImage.createFromPath(item.filePath);
+    if (img.isEmpty()) return false;
+    await writeImageToClipboard(img);
+    return true;
+});
+
+mainHandle("clip_history_ding", async ([id]) => {
+    const item = resolveClipHistoryFile(app.getPath("userData"), id);
+    if (!item) return false;
+    const img = nativeImage.createFromPath(item.filePath);
+    if (img.isEmpty()) return false;
+    ding(img);
+    return true;
+});
+
+mainHandle("clip_history_save_as", async ([id]) => {
+    const item = resolveClipHistoryFile(app.getPath("userData"), id);
+    if (!item) return null;
+    const saveOpts = {
+        defaultPath: join(
+            store.get("保存.保存路径.图片") || app.getPath("pictures"),
+            `${getFileName()}.png`,
+        ),
+        filters: [{ name: "PNG", extensions: ["png"] }],
+    };
+    const res =
+        settingWindow && !settingWindow.isDestroyed()
+            ? await dialog.showSaveDialog(settingWindow, saveOpts)
+            : await dialog.showSaveDialog(saveOpts);
+    if (res.canceled || !res.filePath) return null;
+    writeFileSync(res.filePath, readFileSync(item.filePath));
+    return res.filePath;
+});
+
+mainHandle("clip_history_search", async ([id]) => {
+    const item = resolveClipHistoryFile(app.getPath("userData"), id);
+    if (!item) return false;
+    const dataUrl = `data:image/png;base64,${readFileSync(item.filePath).toString("base64")}`;
+    await createMainWindow({
+        type: "image",
+        content: dataUrl,
+        arg0: store.get("以图搜图.引擎"),
+    });
+    return true;
+});
+
+mainHandle("clip_history_ocr", async ([id]) => {
+    const item = resolveClipHistoryFile(app.getPath("userData"), id);
+    if (!item) return false;
+    const dataUrl = `data:image/png;base64,${readFileSync(item.filePath).toString("base64")}`;
+    await createMainWindow({
+        type: "ocr",
+        content: dataUrl,
+        arg0: store.get("OCR.类型"),
+    });
+    return true;
+});
+
+mainHandle("clip_history_delete", async ([id]) => {
+    return deleteClipHistory(app.getPath("userData"), id);
+});
+
+mainHandle("clip_history_clear", async () => {
+    return clearClipHistory(app.getPath("userData"));
+});
+
+mainOn("clip_history_open_dir", () => {
+    const dir = getClipHistoryDir(app.getPath("userData"));
+    mkdirSync(dir, { recursive: true });
+    void shell.openPath(dir);
+});
+
 mainOn("setting_glass_material", ([material]) => {
     if (!settingWindow || settingWindow.isDestroyed()) return;
     if (process.platform === "win32") {

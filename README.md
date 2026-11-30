@@ -6,7 +6,7 @@
 
 **跨平台一体化截图工具 · Liquid Glass 液态玻璃界面 · 显卡加速离线 OCR · 无框原地翻译 · 多引擎以图搜图 · 贴图 · 录屏**
 
-[![Version](https://img.shields.io/badge/version-v0.2.3%20正式版-2563EB?style=flat-square)](https://github.com/Kian0-cell/PunPuin/releases/latest)
+[![Version](https://img.shields.io/badge/version-v0.2.4%20正式版-2563EB?style=flat-square)](https://github.com/Kian0-cell/PunPuin/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20macOS%20(Apple%20Silicon%20%26%20Intel)-0EA5E9?style=flat-square)](https://github.com/Kian0-cell/PunPuin/releases/latest)
 [![Packages](https://img.shields.io/badge/GitHub%20Packages-ghcr.io%2Fkian0--cell%2Fpunpuin-8B5CF6?style=flat-square)](https://github.com/Kian0-cell/PunPuin/pkgs/container/punpuin)
 [![License](https://img.shields.io/badge/license-GPL--3.0-10B981?style=flat-square)](LICENSE)
@@ -19,30 +19,34 @@
 
 ---
 
-## 核心亮点（v0.2.3 正式版）
+## 核心亮点（v0.2.4 正式版）
 
 ### 1. Apple Liquid Glass 液态玻璃控制中心（Windows & macOS 双端适配）
-- **真·桌面实时透射**：Windows 11 原生接入 DWM `Acrylic / Mica` 硬件实时透射，macOS 原生接入 `under-window / sidebar` 透明毛玻璃与交通灯安全区；支持顶栏一键切换 **`清透` / `液态` / `雾面`** 三档通透度。
-- **Bento Studio 交互工作台**：独立悬浮液态侧栏与弹性滑移胶囊指示器、实时硬件遥测徽章、6 格一键快捷启动卡、首页高频功能开关与全局无滚动条沉浸界面。
+- **真·桌面实时透射**：Windows 11 原生接入 DWM `Acrylic / Mica` 硬件实时透射，macOS 原生接入 `under-window / sidebar` 透明毛玻璃与交通灯安全区；顶栏搭载弹性滑移液态滑块，一键切换 **`清透` / `液态` / `雾面`** 三档通透度。
+- **Bento Studio 交互工作台**：独立悬浮液态侧栏与弹性胶囊指示器、折射掠光反馈、滚动顶栏羽化与回顶胶囊、`Alt + ↑ / ↓` 快速翻页、6 格一键快捷启动卡与全局无滚动条沉浸界面。
 
-### 2. `F1` 零闪烁秒出截屏 + 智能窗口/控件识别
+### 2. 真·本地截图历史画廊（设置 → 截图历史）
+- **自动收录每一次截图**：自动保存复制、保存、贴图、全屏快截、OCR 与以图搜图产生的真实 PNG 截图原图，内置 3.5 秒同图指纹防重与 100 张自动清理轮转机制。
+- **随时一键复用**：支持按动作来源分类筛选、点击缩略图呼出液态玻璃大图 Lightbox 预览，随时一键复制图片、贴图到桌面、以图搜图、提取文字（OCR）、另存为、删除或直达本地历史目录。
+
+### 3. `F1` 零闪烁秒出截屏 + 智能窗口/控件识别
 - **0ms 无闪唤起 & 混合高分屏支持**：消除窗口弹跳与缩放闪烁，支持 1080P 笔记本屏 + 2K/4K 外接屏混合 DPI（含 124%/125%/150% 非整数缩放）1:1 原画直出；内置「渲染模式 / 硬件加速」设置（默认 `D3D11` 固定渲染），避免双显卡切换首帧延迟。
 - **Windows UI Automation 智能识别**：自动精准吸附应用窗口与内部按钮/卡片/面板边界，配合 Z 序遮挡剔除与 DWM 阴影裁剪，滚轮顺滑切换识别层级。
 - **双胶囊悬浮任务栏**：标注栏与动作栏采用独立全圆角液态玻璃双胶囊布局，任何缩放比例下零接缝断裂；按 **`H`** 或 **`?`** 可呼出液态玻璃画布与快捷键提示浮窗。
 
-### 3. 全息激光扫描 · 无框原地 OCR & 原地翻译
+### 4. 全息激光扫描 · 无框原地 OCR & 原地翻译
 - **全息双向激光扫描动效**：识别与翻译期间呈现往复白芯棱镜激光、流动微格点阵与呼吸光谱边环。
 - **纯净原地选字（OCR）**：识别后在原图位置生成无边框透明可选文字层，鼠标划选即可复制，不破坏原图观感。
 - **无框像素融合翻译**：自动采样文字外沿真实背景中位数色彩与原字色，柔边擦除原文并原位渲染译文，显示与导出图片 1:1 一致。
 - **离线 + 免 API 双引擎**：内置 **PP-OCR v6** 离线模型（Windows 支持 **DirectML** 显卡加速）与 **Firefox Bergamot** 本地离线翻译模型（`en → zh-Hans`）+ 免 API 多语种在线兜底。
 
-### 4. 多引擎真实以图搜图工作台（Image Search Studio）
+### 5. 多引擎真实以图搜图工作台（Image Search Studio）
 - **7 大引擎直连检索**：支持必应识图、Yandex、Google Lens、360 识图、百度识图（内置页自动注入原图提交）、SauceNAO 与 AI 视觉识图；支持**三引擎一键对比**、同图切换零重复上传与故障自动回退。
-- **便捷导入**：截屏一键直达，或直接在工作台内拖拽本地图片、`Ctrl+V` 粘贴剪贴板图片秒搜。
+- **便捷导入**：截屏一键直达，或直接在工作台内拖拽本地图片、`Ctrl+V` 粘贴剪贴板图片秒搜，按 `Esc` 一键退出。
 
-### 5. 微信风格标注、高级图片美化、贴图与录屏工作室
+### 6. 微信风格标注、高级图片美化、贴图与录屏工作室
 - **现代标注与美化**：内置微信红（`#FA5151`）矩形框、圆环、箭头、画笔、马赛克、模糊、自增序号与文字标注；高级图片编辑器支持渐变背景、圆角阴影与多格式导出（`PNG` / `JPG` / `WebP` / `AVIF`）。
-- **贴图与超级录屏**：支持置顶静态/动态贴图、滚动长截屏、普通录屏与鼠标跟踪超级录屏（`GIF` / `MP4` / `WebP` / `APNG`），以及精简系统托盘与便携版静默开机自启动。
+- **悬浮液态贴图与超级录屏**：贴图窗升级悬浮液态玻璃胶囊顶栏；支持滚动长截屏、普通录屏与鼠标跟踪超级录屏（`GIF` / `MP4` / `WebP` / `APNG`），以及精简系统托盘与便携版静默开机自启动。
 
 ---
 
@@ -55,7 +59,7 @@
 | **截屏画布 / 快捷键提示** | `H` 或 `?` | `H` 或 `?` |
 | **复制选区 / 保存截图** | `Ctrl + C` / `Ctrl + S` | `Command + C` / `Command + S` |
 | **确认 OCR / 关闭** | `Enter` / `Esc` | `Return` / `Esc` |
-| **设置搜索** | `Ctrl + K` | `Command + K`（`⌘K`） |
+| **设置搜索 / 切换设置页** | `Ctrl + K` / `Alt + ↑↓` | `Command + K` / `Option + ↑↓` |
 
 ---
 
@@ -65,9 +69,9 @@
 
 | 系统与芯片 | 推荐下载文件 | 说明 |
 | :--- | :--- | :--- |
-| **Windows 10 / 11 (x64)** | `PunPun-v0.2.3-win-x64.exe` | 免安装单文件便携版（首次运行建立本地缓存，后续秒开） |
-| **macOS Apple Silicon (M1~M5)** | `PunPun-0.2.3-darwin-arm64.dmg` | Apple 芯片原生安装包（亦提供 `.zip` 免安装压缩包） |
-| **macOS Intel (x64)** | `PunPun-0.2.3-darwin-x64.dmg` | Intel 芯片 Mac 安装包 |
+| **Windows 10 / 11 (x64)** | `PunPun-v0.2.4-win-x64.exe` | 免安装单文件便携版（首次运行建立本地缓存，后续秒开） |
+| **macOS Apple Silicon (M1~M5)** | `PunPun-0.2.4-darwin-arm64.dmg` | Apple 芯片原生安装包（亦提供 `.zip` 免安装压缩包） |
+| **macOS Intel (x64)** | `PunPun-0.2.4-darwin-x64.dmg` | Intel 芯片 Mac 安装包 |
 
 ### macOS 首次运行提示
 1. 因未接入 Apple 付费开发者公证，首次打开如提示“无法验证开发者”或“已损坏”，可在「系统设置 → 隐私与安全性」点击「仍要打开」，或在终端执行一次：
