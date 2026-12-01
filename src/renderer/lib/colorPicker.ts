@@ -150,8 +150,9 @@ export function colorPicker(
         width: "14px",
         height: "14px",
         borderRadius: "50%",
-        background: "var(--bg)",
+        background: "rgba(255, 255, 255, 0.92)",
         border: "2px solid var(--font-color)",
+        boxShadow: "0 1px 4px rgba(0, 0, 0, 0.35)",
         boxSizing: "border-box",
         transform: "translate(-50%, -50%)",
         pointerEvents: "none",
@@ -187,8 +188,9 @@ export function colorPicker(
         width: "14px",
         height: "14px",
         borderRadius: "50%",
-        background: "var(--bg)",
+        background: "rgba(255, 255, 255, 0.92)",
         border: "2px solid var(--font-color)",
+        boxShadow: "0 1px 4px rgba(0, 0, 0, 0.35)",
         boxSizing: "border-box",
         transform: "translate(-50%, -50%)",
         pointerEvents: "none",
@@ -268,8 +270,7 @@ export function colorPicker(
         .style({ fontSize: "0.85em", opacity: 0.8 });
 
     const pop = view("y")
-        .class(Class.gap)
-        .class(Class.deco)
+        .class(Class.gap, Class.deco, "pun-color-popover")
         .style({
             position: "fixed",
             inset: "auto",
@@ -277,7 +278,6 @@ export function colorPicker(
             padding: "var(--o-padding)",
             width: "232px",
             overflow: "hidden",
-            background: "var(--bg)",
             color: "var(--font-color)",
             boxShadow: "var(--shadow)",
             visibility: "hidden",

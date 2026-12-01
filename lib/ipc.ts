@@ -200,6 +200,13 @@ type Message = {
             | "image_search",
     ) => void;
     setting_glass_material: (material: "acrylic" | "mica" | "tabbed") => void;
+    setting_export_config: () => Promise<string | null>;
+    setting_import_config: () => Promise<{
+        ok: boolean;
+        canceled?: boolean;
+        error?: string;
+        count?: number;
+    }>;
     clip_history_add: (data: {
         dataUrl: string;
         width?: number;
@@ -489,7 +496,7 @@ function mainHandle<K extends keyof Message>(
 function renderInvoke<K extends keyof Message>(
     key: K,
     data: Parameters<Message[K]>,
-): Promise<ReturnType<Message[K]>> {
+): Promise<Awaited<ReturnType<Message[K]>>> {
     return ipcRenderer.invoke(name, key, data);
 }
 

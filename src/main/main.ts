@@ -3085,13 +3085,22 @@ function recordClipHistoryBuffer(
     action: ClipHistoryAction,
     savedPath?: string,
 ) {
+    if (store.get("截图历史.开启") === false) return;
     try {
+        const maxItems = Math.max(
+            10,
+            Math.min(
+                500,
+                Math.round(Number(store.get("截图历史.最大数量")) || 100),
+            ),
+        );
         const added = addClipHistory(app.getPath("userData"), {
             buffer,
             width,
             height,
             action,
             savedPath,
+            maxItems,
         });
         if (added && settingWindow && !settingWindow.isDestroyed()) {
             mainSend(settingWindow.webContents, "clip_history_updated", []);
@@ -3194,6 +3203,66 @@ mainOn("clip_history_open_dir", () => {
     const dir = getClipHistoryDir(app.getPath("userData"));
     mkdirSync(dir, { recursive: true });
     void shell.openPath(dir);
+});
+
+mainHandle("setting_export_config", async () => {
+    const stamp = time_format("YYYYMMDD-HHmmss", new Date());
+    const saveOpts = {
+        defaultPath: join(
+            app.getPath("documents"),
+            `PunPun-settings-${stamp}.json`,
+        ),
+        filters: [{ name: "JSON", extensions: ["json"] }],
+    };
+    const res =
+        settingWindow && !settingWindow.isDestroyed()
+            ? await dialog.showSaveDialog(settingWindow, saveOpts)
+            : await dialog.showSaveDialog(saveOpts);
+    if (res.canceled || !res.filePath) return null;
+    writeFileSync(
+        res.filePath,
+        JSON.stringify(store.getAll(), null, 2),
+        "utf8",
+    );
+    return res.filePath;
+});
+
+mainHandle("setting_import_config", async () => {
+    try {
+        const openOpts = {
+            properties: ["openFile" as const],
+            filters: [{ name: "JSON", extensions: ["json"] }],
+        };
+        const res =
+            settingWindow && !settingWindow.isDestroyed()
+                ? await dialog.showOpenDialog(settingWindow, openOpts)
+                : await dialog.showOpenDialog(openOpts);
+        if (res.canceled || !res.filePaths[0]) {
+            return { ok: false, canceled: true };
+        }
+        const raw = readFileSync(res.filePaths[0], "utf8");
+        const parsed: unknown = JSON.parse(raw);
+        if (
+            !parsed ||
+            typeof parsed !== "object" ||
+            Array.isArray(parsed) ||
+            Object.getPrototypeOf(parsed) !== Object.prototype
+        ) {
+            return {
+                ok: false,
+                error: "Invalid settings JSON: expected a plain object",
+            };
+        }
+        const obj = parsed as Record<string, unknown>;
+        store.setAll(obj);
+        fixSettingTree();
+        return { ok: true, count: Object.keys(obj).length };
+    } catch (err) {
+        return {
+            ok: false,
+            error: err instanceof Error ? err.message : String(err),
+        };
+    }
 });
 
 let settingGlassMaterial: "acrylic" | "mica" | "tabbed" = "acrylic";
@@ -4311,7 +4380,7 @@ async function createSettingWindow() {
                   titleBarOverlay: {
                       color: "#00000000",
                       symbolColor: isDark ? "#f8fafc" : "#0f172a",
-                      height: 36,
+                      height: 46,
                   },
               }
             : {}),
@@ -4350,7 +4419,7 @@ async function createSettingWindow() {
                 symbolColor: nativeTheme.shouldUseDarkColors
                     ? "#f8fafc"
                     : "#0f172a",
-                height: 36,
+                height: 46,
             });
             refreshWinGlassComposition(win);
         } catch {}
@@ -4358,6 +4427,10 @@ async function createSettingWindow() {
     nativeTheme.on("updated", syncOverlayTheme);
     win.on("closed", () => {
         clearTimeout(revealTimer);
+        if (settingGlassRefreshTimer) {
+            clearTimeout(settingGlassRefreshTimer);
+            settingGlassRefreshTimer = null;
+        }
         nativeTheme.off("updated", syncOverlayTheme);
         if (settingWindow === win) settingWindow = null;
     });

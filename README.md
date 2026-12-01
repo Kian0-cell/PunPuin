@@ -6,7 +6,7 @@
 
 **跨平台一体化截图工具 · Liquid Glass 液态玻璃界面 · 显卡加速离线 OCR · 无框原地翻译 · 多引擎以图搜图 · 贴图 · 录屏**
 
-[![Version](https://img.shields.io/badge/version-v0.2.5%20正式版-2563EB?style=flat-square)](https://github.com/Kian0-cell/PunPuin/releases/latest)
+[![Version](https://img.shields.io/badge/version-v0.2.6%20正式版-2563EB?style=flat-square)](https://github.com/Kian0-cell/PunPuin/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20macOS%20(Apple%20Silicon%20%26%20Intel)-0EA5E9?style=flat-square)](https://github.com/Kian0-cell/PunPuin/releases/latest)
 [![Packages](https://img.shields.io/badge/GitHub%20Packages-ghcr.io%2Fkian0--cell%2Fpunpuin-8B5CF6?style=flat-square)](https://github.com/Kian0-cell/PunPuin/pkgs/container/punpuin)
 [![License](https://img.shields.io/badge/license-GPL--3.0-10B981?style=flat-square)](LICENSE)
@@ -19,11 +19,12 @@
 
 ---
 
-## 核心亮点（v0.2.5 正式版）
+## 核心亮点（v0.2.6 正式版）
 
-### 1. Apple Liquid Glass 液态玻璃控制中心（Windows & macOS 双端适配）
-- **真·桌面实时透射**：Windows 11 原生接入 DWM `Acrylic / Mica` 硬件实时透射，macOS 原生接入 `under-window / sidebar` 透明毛玻璃与交通灯安全区；顶栏搭载弹性滑移液态滑块，一键切换 **`清透` / `液态` / `雾面`** 三档通透度。
-- **Bento Studio 交互工作台**：独立悬浮液态侧栏与弹性胶囊指示器、折射掠光反馈、滚动顶栏羽化与回顶胶囊、`Alt + ↑ / ↓` 快速翻页、6 格一键快捷启动卡与全局无滚动条沉浸界面。
+### 1. 全覆盖 Apple Liquid Glass 液态玻璃控制中心（Windows & macOS 双端适配）
+- **真·桌面实时透射 + 全控件覆盖**：Windows 11 原生接入 DWM `Acrylic / Mica`，macOS 原生接入 `under-window / sidebar` 与交通灯拖拽区；全部 16 个设置页、`<dialog>` 弹窗、取色器浮窗、右键菜单、Tooltip / Toast 与原生表单控件 100% 统一为纯无色高对比液态玻璃。
+- **液态玻璃实验室 & 场景模式一键切换**：在「样式」页实时微调玻璃模糊强度、折射饱和度、高光描边、微光掠过与弹性/丝滑/极简三档动效手感；在「常用」工作台一键切换**极速办公 / 阅读翻译 / 设计取色 / 性能省电** 4 套真实场景预设。
+- **Spotlight 命令面板 & 快捷键冲突测试台**：按 `Ctrl + P` / `⌘P` 呼出液态命令面板直达任意功能与页面；在「快捷键」页实时按键测试并自动检测快捷键冲突；支持一键导出/导入 JSON 配置备份。
 
 ### 2. 真·本地截图历史画廊（设置 → 截图历史）
 - **自动收录每一次截图**：自动保存复制、保存、贴图、全屏快截、OCR 与以图搜图产生的真实 PNG 截图原图，内置 3.5 秒同图指纹防重与 100 张自动清理轮转机制。
@@ -59,7 +60,7 @@
 | **截屏画布 / 快捷键提示** | `H` 或 `?` | `H` 或 `?` |
 | **复制选区 / 保存截图** | `Ctrl + C` / `Ctrl + S` | `Command + C` / `Command + S` |
 | **确认 OCR / 关闭** | `Enter` / `Esc` | `Return` / `Esc` |
-| **设置搜索 / 切换设置页** | `Ctrl + K` / `Alt + ↑↓` | `Command + K` / `Option + ↑↓` |
+| **设置搜索 / 命令面板 / 切页** | `Ctrl + K` / `Ctrl + P` / `Alt + ↑↓` | `Command + K` / `Command + P` / `Option + ↑↓` |
 
 ---
 
@@ -69,9 +70,9 @@
 
 | 系统与芯片 | 推荐下载文件 | 说明 |
 | :--- | :--- | :--- |
-| **Windows 10 / 11 (x64)** | `PunPun-v0.2.5-win-x64.exe` | 免安装单文件便携版（首次运行建立本地缓存，后续秒开） |
-| **macOS Apple Silicon (M1~M5)** | `PunPun-0.2.5-darwin-arm64.dmg` | Apple 芯片原生安装包（亦提供 `.zip` 免安装压缩包） |
-| **macOS Intel (x64)** | `PunPun-0.2.5-darwin-x64.dmg` | Intel 芯片 Mac 安装包 |
+| **Windows 10 / 11 (x64)** | `PunPun-v0.2.6-win-x64.exe` | 免安装单文件便携版（首次运行建立本地缓存，后续秒开） |
+| **macOS Apple Silicon (M1~M5)** | `PunPun-0.2.6-darwin-arm64.dmg` | Apple 芯片原生安装包（亦提供 `.zip` 免安装压缩包） |
+| **macOS Intel (x64)** | `PunPun-0.2.6-darwin-x64.dmg` | Intel 芯片 Mac 安装包 |
 
 ### macOS 首次运行提示
 1. 因未接入 Apple 付费开发者公证，首次打开如提示“无法验证开发者”或“已损坏”，可在「系统设置 → 隐私与安全性」点击「仍要打开」，或在终端执行一次：

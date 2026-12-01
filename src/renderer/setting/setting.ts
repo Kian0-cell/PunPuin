@@ -4,7 +4,6 @@ import {
     addStyle,
     alert,
     button,
-    check,
     confirm,
     dynamicList,
     dynamicSelect,
@@ -135,6 +134,7 @@ type JustElmentK =
     | "_clear_history"
     | "_clear_browswer"
     | "_setting_file"
+    | "_config_backup"
     | "_default_setting"
     | "_location"
     | "_logs"
@@ -747,9 +747,7 @@ const s: Partial<settingItem<SettingPath>> = {
                         })
                         .sv(item.config)
                         .style(textStyle(6));
-                    const supportVision = check("vision").sv(
-                        item.supportVision,
-                    );
+                    const supportVision = xSwitch().sv(item.supportVision);
 
                     const testResult = txt();
 
@@ -838,7 +836,9 @@ const s: Partial<settingItem<SettingPath>> = {
             const screenKeyTipEl = view().style({
                 width: "500px",
                 height: "200px",
-                outline: `1px dashed ${cssColor.b}`,
+                borderRadius: "18px",
+                background: "var(--lg-glass-tile, transparent)",
+                border: "1px dashed var(--lg-rim-side, var(--border-color))",
                 position: "relative",
             });
             const screenKeyTipKBD = view()
@@ -1239,6 +1239,16 @@ const s: Partial<settingItem<SettingPath>> = {
     "历史记录设置.d": {
         name: "历史记录保存天数",
         el: () => xNumber(t("天"), { step: 0.5 }),
+    },
+    "截图历史.开启": {
+        name: "自动记录截图历史",
+        desc: "开启后自动保存复制、保存、贴图、快截与识别产生的真实截图",
+        el: () => xSwitch(),
+    },
+    "截图历史.最大数量": {
+        name: "历史保留上限",
+        desc: "超出上限时自动清理最早的截图与缓存图片（10 ~ 500 张）",
+        el: () => xNumber(t("张"), { min: 10, max: 500, step: 10 }),
     },
     时间格式: {
         name: "时间格式",
@@ -2152,6 +2162,7 @@ const xs: Record<
                                             "var(--emphasis-color)",
                                     }),
                                     view()
+                                        .class("pun-no-icon-box")
                                         .add(iconEl("search"))
                                         .style({ background: "transparent" }),
                                     txt("测试文字"),
@@ -2222,6 +2233,19 @@ const xs: Record<
                     ),
                 );
             }),
+    },
+    _config_backup: {
+        name: "配置备份与还原",
+        desc: "将全部 PunPun 设置导出为 JSON 文件备份，或从已有备份一键恢复",
+        el: () =>
+            xGroup("x").add([
+                button("导出配置备份").on("click", () => {
+                    void exportConfigBackup();
+                }),
+                button("导入配置还原").on("click", () => {
+                    void importConfigBackup();
+                }),
+            ]),
     },
     _default_setting: {
         name: "恢复默认设置",
@@ -2351,6 +2375,8 @@ const main: {
     items?: { title: string; desc?: string; settings: KeyPath[] }[];
     isMemo?: boolean;
     isClipHistory?: boolean;
+    isStyle?: boolean;
+    isHotkey?: boolean;
 }[] = [
     {
         pageName: "常用",
@@ -2362,6 +2388,7 @@ const main: {
         pageName: "截图历史",
         icon: "img",
         desc: "自动保存每一次复制、保存、贴图、快截与识别的真实截图，随时一键复用",
+        settings: ["截图历史.开启", "截图历史.最大数量"],
         isClipHistory: true,
     },
     {
@@ -2641,6 +2668,7 @@ const main: {
     {
         pageName: "快捷键",
         icon: "space",
+        isHotkey: true,
         items: [
             {
                 title: "全局功能",
@@ -2807,6 +2835,7 @@ const main: {
     {
         pageName: "样式",
         icon: "shapes",
+        isStyle: true,
         settings: ["全局.缩放", "_theme"],
         items: [
             {
@@ -2829,7 +2858,12 @@ const main: {
         items: [
             {
                 title: "高级设置",
-                settings: ["_setting_file", "_default_setting", "硬件加速"],
+                settings: [
+                    "_setting_file",
+                    "_config_backup",
+                    "_default_setting",
+                    "硬件加速",
+                ],
             },
             {
                 title: "截屏",
@@ -2936,7 +2970,7 @@ const bindF2: { f: (has: boolean) => void; keys: SettingPath[] }[] = [
                     .add(
                         button("重启截屏以生效")
                             .class("pun-btn-primary")
-                            .style({ width: "100%", borderRadius: "10px" })
+                            .style({ width: "100%" })
                             .on("click", () => {
                                 renderSend("reloadMainFromSetting", []);
                                 showToast(t("正在重启截屏窗口..."), "info");
@@ -2979,7 +3013,7 @@ const bindF2: { f: (has: boolean) => void; keys: SettingPath[] }[] = [
                     .add(
                         button("重启软件以生效")
                             .class("pun-btn-primary")
-                            .style({ width: "100%", borderRadius: "10px" })
+                            .style({ width: "100%" })
                             .on("click", () => {
                                 renderSend("reload", []);
                             }),
@@ -3172,7 +3206,7 @@ const themes: Theme2[] = [
 
 const xselectClass = addClass(
     {
-        borderRadius: "8px",
+        borderRadius: "999px",
         transition: "all var(--transition)",
         display: "inline-flex",
         alignItems: "center",
@@ -3187,16 +3221,13 @@ const xselectClass = addClass(
             paddingInline: "12px",
         },
         "&:hover": {
-            background: "var(--hover-color)",
+            background: "var(--lg-glass-hover, var(--hover-color))",
         },
         '&:has(input[type="radio"]:checked)': {
-            background: cssColor.main,
-            color: cssColor.font.main,
+            background: "var(--lg-glass-pill-active, var(--m-color))",
+            color: "var(--lg-active-text, var(--m-color-font))",
             outlineColor: "transparent",
             boxShadow: "var(--shadow-sm)",
-        },
-        '&:has(input[type="radio"]:checked) .icon': {
-            filter: "brightness(0) invert(1)",
         },
     },
 );
@@ -3218,7 +3249,7 @@ const settingCardClass = addClass(
                 "color-mix(in srgb, var(--font-color) 14%, transparent)",
         },
         "& > * + *": {
-            borderTop: "1px solid var(--border-subtle)",
+            borderTop: "1px solid var(--lg-rim-side, var(--border-subtle))",
         },
     },
 );
@@ -3231,8 +3262,7 @@ const settingRowClass = addClass(
     },
     {
         "&:hover": {
-            backgroundColor:
-                "color-mix(in srgb, var(--emphasis-color) 4%, transparent)",
+            backgroundColor: "var(--lg-glass-hover, var(--hover-color))",
         },
     },
 );
@@ -3352,8 +3382,7 @@ const miniActionBtnClass = addClass(
         justifyContent: "center",
         gap: "5px",
         paddingInline: "8px",
-        borderRadius: "9px",
-        backgroundColor: "var(--surface-2)",
+        borderRadius: "999px",
         outline: "1px solid var(--border-subtle)",
         border: "none",
         color: "var(--font-color)",
@@ -3366,11 +3395,10 @@ const miniActionBtnClass = addClass(
     },
     {
         "&:hover": {
-            backgroundColor: "var(--accent-soft)",
-            color: "var(--emphasis-color)",
+            backgroundColor: "var(--lg-glass-hover, var(--hover-color))",
+            color: "var(--lg-active-text, var(--font-color))",
             transform: "translateY(-1px)",
-            outlineColor:
-                "color-mix(in srgb, var(--emphasis-color) 34%, transparent)",
+            outlineColor: "var(--lg-rim-top, var(--border-color))",
         },
     },
 );
@@ -3499,14 +3527,14 @@ const powerToggleCardClass = addClass(
 
 const toolBarClass = addClass(
     {
-        borderRadius: "calc(var(--bar-size) / 6)",
+        borderRadius: "20px",
         boxShadow: "var(--shadow)",
     },
     {
         "&>div": {
             width: "var(--bar-size)",
             height: "var(--bar-size)",
-            borderRadius: "calc(var(--bar-size) / 6)",
+            borderRadius: "12px",
         },
         "&>div>.icon": {
             width: "calc(var(--bar-size) * var(--bar-icon))",
@@ -3606,6 +3634,7 @@ function renderSetting(settingPath: KeyPath) {
         if (nowStoreK.has(settingPath as SettingPath)) {
             contextMenu.add(
                 view()
+                    .class("lg-context-item")
                     .add("撤销修改")
                     .on("click", () => {
                         setSet(
@@ -3623,6 +3652,7 @@ function renderSetting(settingPath: KeyPath) {
         ) {
             contextMenu.add(
                 view()
+                    .class("lg-context-item")
                     .add("恢复默认值")
                     .on("click", () => {
                         setSet(
@@ -3652,9 +3682,12 @@ function reRenderSetting(settingPath: KeyPath) {
 }
 
 function renderSettingList(l: string[]) {
+    cleanupHotkeyTester?.();
+    cleanupHotkeyTester = null;
+    syncLgLabPreview = null;
     mainView.clear();
     if (l.length === 0) return;
-    const card = view("y").class(settingCardClass);
+    const card = view("y").class(settingCardClass, "lg-surface");
     for (const i of l) {
         const title = getTitles.get(i);
         const item = renderSetting(i as KeyPath);
@@ -3720,10 +3753,7 @@ function xSelect<T extends string>(
     const r = radioGroup<T>(name);
     for (const option of options) {
         el.add(
-            r
-                .new(option.value, option.name)
-                .class(xselectClass)
-                .class(Class.deco),
+            r.new(option.value, option.name).class(xselectClass, "lg-seg-item"),
         );
     }
     r.on(() => el.el.dispatchEvent(new CustomEvent("input")));
@@ -3941,26 +3971,25 @@ function xFont() {
             const prev = preview.gv;
             listEl.clear();
             for (let n = start; n < end && n < list.length; n++) {
-                listEl.add(
-                    view("x")
-                        .add(
-                            prev
-                                ? [noI18n(prev), spacer(), noI18n(list[n])]
-                                : noI18n(list[n]),
-                        )
-                        .style({
-                            fontFamily: list[n],
-                            paddingInline: "4px",
-                            borderRadius: "var(--border-radius)",
-                            backgroundColor: nowV === list[n] ? cssColor.b : "",
-                        })
-                        .on("click", () => {
-                            i.sv(list[n]);
-                            el.el.dispatchEvent(new CustomEvent("input"));
-                            close();
-                        })
-                        .class(Class.button),
-                );
+                const row = view("x")
+                    .add(
+                        prev
+                            ? [noI18n(prev), spacer(), noI18n(list[n])]
+                            : noI18n(list[n]),
+                    )
+                    .style({
+                        fontFamily: list[n],
+                        paddingInline: "4px",
+                        borderRadius: "12px",
+                    })
+                    .on("click", () => {
+                        i.sv(list[n]);
+                        el.el.dispatchEvent(new CustomEvent("input"));
+                        close();
+                    })
+                    .class(Class.button);
+                row.el.classList.toggle("lg-active-item", nowV === list[n]);
+                listEl.add(row);
             }
         }
 
@@ -3986,17 +4015,25 @@ function xFont() {
 
         showPage(nowPage);
 
-        nav.add(
-            Array.from({ length: Math.ceil(list.length / pageN) }, (_, i) =>
-                button(String(i + 1))
+        const pageButtons = Array.from(
+            { length: Math.ceil(list.length / pageN) },
+            (_, idx) => {
+                const btn = button(String(idx + 1))
+                    .style({ borderRadius: "999px" })
                     .on("click", () => {
-                        showPage(i);
-                    })
-                    .style({
-                        backgroundColor: i === nowPage ? cssColor.b : "",
-                    }),
-            ),
+                        showPage(idx);
+                        for (const [bIdx, b] of pageButtons.entries()) {
+                            b.el.classList.toggle(
+                                "lg-active-item",
+                                bIdx === idx,
+                            );
+                        }
+                    });
+                btn.el.classList.toggle("lg-active-item", idx === nowPage);
+                return btn;
+            },
         );
+        nav.add(pageButtons);
         listP.add(
             view("x").add([
                 nav,
@@ -4157,14 +4194,18 @@ function sortTool(
         paddingLeft: "8px",
         alignItems: "flex-start",
     });
-    const toolShowEl = view().class(Class.glassBar).class(toolBarClass).style({
-        minWidth: "var(--b-button)",
-        minHeight: "var(--b-button)",
-    });
-    const toolHideEl = view().class(Class.glassBar).class(toolBarClass).style({
-        minWidth: "var(--b-button)",
-        minHeight: "var(--b-button)",
-    });
+    const toolShowEl = view()
+        .class(Class.glassBar, toolBarClass, "lg-tool-dock")
+        .style({
+            minWidth: "var(--b-button)",
+            minHeight: "var(--b-button)",
+        });
+    const toolHideEl = view()
+        .class(Class.glassBar, toolBarClass, "lg-tool-dock")
+        .style({
+            minWidth: "var(--b-button)",
+            minHeight: "var(--b-button)",
+        });
     const s = sortable();
     s(toolShowEl, {
         onEnd: () => {
@@ -4176,7 +4217,10 @@ function sortTool(
             pel.el.dispatchEvent(new CustomEvent("input"));
         },
     });
-    const hideGroup = xGroup("y").add([view().add(iconEl("hide")), toolHideEl]);
+    const hideGroup = xGroup("y").add([
+        view().class("pun-no-icon-box").add(iconEl("hide")),
+        toolHideEl,
+    ]);
     pel.add([toolShowEl, hideGroup]);
     if (options.hideWrap) hideGroup.style({ alignItems: "flex-start" });
     function updateHideLayout(count: number) {
@@ -4909,7 +4953,7 @@ function hotkey() {
                 return isMac ? (key.symble ?? key.primary) : key.primary;
             });
         nl.length
-            ? i.clear().add(nl.map((item) => view().add(noI18n(item))))
+            ? i.clear().add(nl.map((item) => ele("kbd").add(noI18n(item))))
             : i.clear().add("点击录入");
     }
 
@@ -5163,20 +5207,19 @@ function openBergamotDialog() {
             .replace(/^Error:\s*Error invoking remote method '[^']+':\s*/i, "")
             .replace(/^(TypeError|Error):\s*/i, "");
 
-    const bar = view().style({
+    const bar = view().class("pun-progress-fill").style({
         width: "0%",
         height: "100%",
-        backgroundColor: "var(--emphasis-color)",
         borderRadius: "999px",
         transition: "width 0.2s ease",
     });
     const barTrack = view()
+        .class("pun-progress-track")
         .style({
             overflow: "hidden",
             width: "100%",
             height: "10px",
             borderRadius: "999px",
-            backgroundColor: "var(--border-color)",
         })
         .add(bar);
 
@@ -5321,12 +5364,9 @@ function openBergamotDialog() {
                                 ).toFixed(1)}MB`,
                             ).style({ opacity: 0.6 }),
                             model.bundled
-                                ? txt(t("已内置")).style({
+                                ? txt(t("已内置")).class("pun-pill").style({
                                       fontSize: "12px",
                                       padding: "2px 8px",
-                                      borderRadius: "999px",
-                                      backgroundColor: "var(--accent-soft)",
-                                      color: "var(--emphasis-color)",
                                   })
                                 : button(txt(t("删除"))).on(
                                       "click",
@@ -5720,10 +5760,9 @@ function ocrEl() {
                 { value: "fast", name: "快速" },
                 { value: "slow", name: "慢速" },
             ]).sv(item.speed);
-            const optimizeSpaceEl = label([
-                check("optimize.space"),
-                "空格优化",
-            ]).sv(item.optimize?.space ?? true);
+            const optimizeSpaceEl = label([xSwitch(), "空格优化"]).sv(
+                item.optimize?.space ?? true,
+            );
 
             const downloadEl = view("y").add(
                 button(iconEl("down")).on("click", () => {
@@ -6063,6 +6102,618 @@ function jumpToPage(pageIndex: number) {
     void showPage(main.at(pageIndex));
 }
 
+type LiquidGlassLabConfig = {
+    blur: number;
+    sat: number;
+    rim: "soft" | "standard" | "crisp";
+    sheen: boolean;
+    motion: "spring" | "snappy" | "reduced";
+    customBlur: boolean;
+};
+
+const LG_LAB_STORAGE_KEY = "pun_lg_lab";
+const PRESET_STORAGE_KEY = "pun_preset";
+
+const DEFAULT_LG_LAB: LiquidGlassLabConfig = {
+    blur: 20,
+    sat: 185,
+    rim: "standard",
+    sheen: true,
+    motion: "spring",
+    customBlur: false,
+};
+
+let activeLgLab: LiquidGlassLabConfig = { ...DEFAULT_LG_LAB };
+let syncLgLabPreview: (() => void) | null = null;
+let cleanupHotkeyTester: (() => void) | null = null;
+
+function loadLiquidGlassLab(): LiquidGlassLabConfig {
+    const raw = safeJSONParse<Partial<LiquidGlassLabConfig>>(
+        localStorage.getItem(LG_LAB_STORAGE_KEY),
+        {},
+    );
+    const blur =
+        typeof raw.blur === "number" && Number.isFinite(raw.blur)
+            ? Math.max(0, Math.min(42, Math.round(raw.blur)))
+            : DEFAULT_LG_LAB.blur;
+    const sat =
+        typeof raw.sat === "number" && Number.isFinite(raw.sat)
+            ? Math.max(100, Math.min(240, Math.round(raw.sat)))
+            : DEFAULT_LG_LAB.sat;
+    const rim: LiquidGlassLabConfig["rim"] =
+        raw.rim === "soft" || raw.rim === "standard" || raw.rim === "crisp"
+            ? raw.rim
+            : DEFAULT_LG_LAB.rim;
+    const motion: LiquidGlassLabConfig["motion"] =
+        raw.motion === "spring" ||
+        raw.motion === "snappy" ||
+        raw.motion === "reduced"
+            ? raw.motion
+            : DEFAULT_LG_LAB.motion;
+    const sheen =
+        typeof raw.sheen === "boolean" ? raw.sheen : DEFAULT_LG_LAB.sheen;
+    const customBlur =
+        typeof raw.customBlur === "boolean"
+            ? raw.customBlur
+            : DEFAULT_LG_LAB.customBlur;
+    return { blur, sat, rim, sheen, motion, customBlur };
+}
+
+function applyLiquidGlassLab(cfg: LiquidGlassLabConfig, save = true) {
+    activeLgLab = { ...cfg };
+    if (save) {
+        try {
+            localStorage.setItem(
+                LG_LAB_STORAGE_KEY,
+                JSON.stringify(activeLgLab),
+            );
+        } catch {}
+    }
+    if (activeLgLab.customBlur) {
+        document.documentElement.style.setProperty(
+            "--lg-blur",
+            `blur(${activeLgLab.blur}px) saturate(${activeLgLab.sat}%)`,
+        );
+    } else {
+        document.documentElement.style.removeProperty("--lg-blur");
+    }
+    document.body.dataset.lgSheen = activeLgLab.sheen ? "on" : "off";
+    document.body.dataset.lgMotion = activeLgLab.motion;
+    document.body.dataset.lgRim = activeLgLab.rim;
+    syncLgLabPreview?.();
+}
+
+async function exportConfigBackup() {
+    try {
+        const savedPath = await renderInvoke("setting_export_config", []);
+        if (savedPath) {
+            showToast(
+                `${t("已导出配置备份")}：${path.basename(savedPath)}`,
+                "success",
+            );
+        }
+    } catch (error) {
+        showToast(
+            `${t("导出配置失败")}：${error instanceof Error ? error.message : String(error)}`,
+            "error",
+        );
+    }
+}
+
+async function importConfigBackup() {
+    const ok = await confirm(
+        t("导入配置将覆盖当前设置并重新加载设置页面，确定继续吗？"),
+    );
+    if (!ok) return;
+    try {
+        const res = await renderInvoke("setting_import_config", []);
+        if (res.canceled) return;
+        if (res.ok) {
+            showToast(
+                res.count
+                    ? `${t("已导入配置")} (${res.count})，${t("正在重新加载...")}`
+                    : t("已导入配置，正在重新加载..."),
+                "success",
+            );
+            setTimeout(() => location.reload(), 450);
+        } else {
+            showToast(
+                `${t("导入配置失败")}：${res.error || t("无效的配置文件")}`,
+                "error",
+            );
+        }
+    } catch (error) {
+        showToast(
+            `${t("导入配置失败")}：${error instanceof Error ? error.message : String(error)}`,
+            "error",
+        );
+    }
+}
+
+type WorkflowPresetId = "office" | "reading" | "design" | "eco";
+
+type WorkflowPresetConfig = {
+    id: WorkflowPresetId;
+    name: string;
+    desc: string;
+    icon: IconType;
+    applySettings: () => void;
+    labPatch?: Partial<LiquidGlassLabConfig>;
+};
+
+const PRESET_CONFIGS: WorkflowPresetConfig[] = [
+    {
+        id: "office",
+        name: "极速办公",
+        desc: "自动复制 OCR · 智能识别元素 · 保存并复制",
+        icon: "ocr",
+        applySettings: () => {
+            setSet("主页面.自动复制OCR", true);
+            setSet("框选.识别窗口元素", true);
+            setSet("框选.动画", true);
+            setSet("保存.默认格式", "png");
+            setSet("保存.保存并复制", true);
+        },
+    },
+    {
+        id: "reading",
+        name: "阅读翻译",
+        desc: "段落排版识别 · 离线 OCR 兜底 · 译为简体中文",
+        icon: "translate",
+        applySettings: () => {
+            setSet("主页面.自动复制OCR", true);
+            setSet("OCR.识别段落", true);
+            setSet("OCR.离线切换", true);
+            setSet("屏幕翻译.语言.to", "zh-Hans");
+        },
+    },
+    {
+        id: "design",
+        name: "设计取色",
+        desc: "光标参考线 · PNG 无损 · 关闭吸附直选像素",
+        icon: "shapes",
+        applySettings: () => {
+            setSet("框选.参考线.光标", true);
+            setSet("保存.默认格式", "png");
+            setSet("框选.识别窗口元素", false);
+            setSet("框选.动画", false);
+        },
+    },
+    {
+        id: "eco",
+        name: "性能省电",
+        desc: "关闭选区动画 · 极简无动画 · 关闭卡片微光",
+        icon: "concise",
+        applySettings: () => {
+            setSet("框选.动画", false);
+        },
+        labPatch: {
+            motion: "reduced",
+            sheen: false,
+        },
+    },
+];
+
+function applyWorkflowPreset(id: WorkflowPresetId) {
+    const preset = PRESET_CONFIGS.find((p) => p.id === id);
+    if (!preset) return;
+    preset.applySettings();
+    if (preset.labPatch) {
+        applyLiquidGlassLab({ ...activeLgLab, ...preset.labPatch }, true);
+    }
+    try {
+        localStorage.setItem(PRESET_STORAGE_KEY, id);
+    } catch {}
+    renderSend("reloadMainFromSetting", []);
+    if (!searchI.gv) {
+        const curPage = main.at(Number(sideBarG.get())) ?? main[0];
+        void showPage(curPage);
+    }
+    showToast(`${t("已切换场景预设")}: ${t(preset.name)}`, "success");
+}
+
+function buildLiquidGlassLab() {
+    const rimLabels: Record<LiquidGlassLabConfig["rim"], string> = {
+        soft: t("柔和"),
+        standard: t("标准"),
+        crisp: t("锐利"),
+    };
+    const motionLabels: Record<LiquidGlassLabConfig["motion"], string> = {
+        spring: t("弹性物理"),
+        snappy: t("干脆丝滑"),
+        reduced: t("极简无动画"),
+    };
+
+    const previewModePill = txt("").class("pun-pill").style({
+        fontSize: "11px",
+    });
+    const previewMeta = txt("").style({
+        fontSize: "12px",
+        color: cssColor.font.light,
+        fontFamily: "var(--monospace)",
+    });
+
+    const blurVal = txt("").class("lg-lab-val");
+    const satVal = txt("").class("lg-lab-val");
+
+    const blurSlider = input("range")
+        .attr({ min: "0", max: "42", step: "1" })
+        .on("input", () => {
+            const blur = Number(blurSlider.gv);
+            applyLiquidGlassLab(
+                { ...activeLgLab, blur, customBlur: true },
+                true,
+            );
+        });
+
+    const satSlider = input("range")
+        .attr({ min: "100", max: "240", step: "5" })
+        .on("input", () => {
+            const sat = Number(satSlider.gv);
+            applyLiquidGlassLab(
+                { ...activeLgLab, sat, customBlur: true },
+                true,
+            );
+        });
+
+    const createSegmented = <T extends string>(
+        name: string,
+        options: { value: T; label: string }[],
+        onChange: (value: T) => void,
+    ) => {
+        const g = radioGroup<T>(name);
+        const wrap = view("x", "wrap").style({ gap: "6px" });
+        for (const opt of options) {
+            wrap.add(
+                g
+                    .new(opt.value, txt(opt.label, true))
+                    .class(xselectClass, "lg-seg-item"),
+            );
+        }
+        g.on(() => onChange(g.get()));
+        return { wrap, set: (v: T) => g.set(v) };
+    };
+
+    const rimSeg = createSegmented<LiquidGlassLabConfig["rim"]>(
+        "lg-lab-rim",
+        [
+            { value: "soft", label: rimLabels.soft },
+            { value: "standard", label: rimLabels.standard },
+            { value: "crisp", label: rimLabels.crisp },
+        ],
+        (rim) => applyLiquidGlassLab({ ...activeLgLab, rim }, true),
+    );
+
+    const motionSeg = createSegmented<LiquidGlassLabConfig["motion"]>(
+        "lg-lab-motion",
+        [
+            { value: "spring", label: motionLabels.spring },
+            { value: "snappy", label: motionLabels.snappy },
+            { value: "reduced", label: motionLabels.reduced },
+        ],
+        (motion) => applyLiquidGlassLab({ ...activeLgLab, motion }, true),
+    );
+
+    const sheenSw = xSwitch().on("input", () => {
+        applyLiquidGlassLab({ ...activeLgLab, sheen: sheenSw.gv }, true);
+    });
+
+    const syncControls = () => {
+        const modeLabel =
+            lgModes.find((m) => m.id === activeLgMode)?.label ?? t("清透");
+        previewModePill.sv(`${t("模式")} · ${modeLabel}`);
+        previewMeta.sv(
+            `${activeLgLab.customBlur ? `${activeLgLab.blur}px` : t("默认模糊")} · ${activeLgLab.sat}% · ${motionLabels[activeLgLab.motion]}`,
+        );
+        blurSlider.sv(String(activeLgLab.blur));
+        blurVal.sv(`${activeLgLab.blur}px`);
+        satSlider.sv(String(activeLgLab.sat));
+        satVal.sv(`${activeLgLab.sat}%`);
+        rimSeg.set(activeLgLab.rim);
+        motionSeg.set(activeLgLab.motion);
+        sheenSw.sv(activeLgLab.sheen);
+    };
+
+    syncLgLabPreview = syncControls;
+    syncControls();
+
+    const resetBtn = button(t("恢复默认参数"))
+        .style({ height: "30px", fontSize: "12px", paddingInline: "12px" })
+        .on("click", () => {
+            applyLiquidGlassLab({ ...DEFAULT_LG_LAB }, true);
+            showToast(t("已恢复液态玻璃默认参数"), "info");
+        });
+
+    return view("y")
+        .class("lg-surface", "lg-lab-card")
+        .style({ marginBottom: "18px" })
+        .add([
+            view("x", "wrap")
+                .style({
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: "10px",
+                })
+                .add([
+                    view("y")
+                        .style({ gap: "2px" })
+                        .add([
+                            txt(t("液态玻璃实验室"), true).style({
+                                fontSize: "15.5px",
+                                fontWeight: 700,
+                            }),
+                            comment(
+                                t(
+                                    "实时调校窗口折射模糊、高光描边与动效手感，所有改动立即生效",
+                                ),
+                            ),
+                        ]),
+                    resetBtn,
+                ]),
+            view()
+                .class("lg-lab-preview")
+                .add([
+                    view("y")
+                        .class("lg-lab-preview-glass")
+                        .style({
+                            flexDirection: "column",
+                            alignItems: "flex-start",
+                            gap: "6px",
+                        })
+                        .add([
+                            view("x", "wrap")
+                                .style({ alignItems: "center", gap: "8px" })
+                                .add([
+                                    txt(noI18n("Liquid Glass")).style({
+                                        fontSize: "13.5px",
+                                        fontWeight: 700,
+                                    }),
+                                    previewModePill,
+                                ]),
+                            previewMeta,
+                        ]),
+                ]),
+            view("x")
+                .class("lg-lab-row")
+                .add([txt(t("玻璃模糊强度"), true), blurSlider, blurVal]),
+            view("x")
+                .class("lg-lab-row")
+                .add([txt(t("玻璃折射饱和度"), true), satSlider, satVal]),
+            view("x")
+                .class("lg-lab-row")
+                .add([txt(t("玻璃高光描边"), true), rimSeg.wrap]),
+            view("x")
+                .class("lg-lab-row")
+                .add([txt(t("动效手感风格"), true), motionSeg.wrap]),
+            view("x")
+                .class("lg-lab-row")
+                .add([txt(t("卡片微光掠过动效"), true), sheenSw]),
+        ]);
+}
+
+function normalizeShortcutForCompare(raw?: string): string {
+    if (!raw) return "";
+    const aliasMap: Record<string, string> = {
+        control: "ctrl",
+        ctrl: "ctrl",
+        command: "cmd",
+        cmd: "cmd",
+        meta: "cmd",
+        super: "cmd",
+        commandorcontrol: isMac ? "cmd" : "ctrl",
+        cmdorctrl: isMac ? "cmd" : "ctrl",
+        alt: "alt",
+        option: "alt",
+        shift: "shift",
+        escape: "esc",
+        esc: "esc",
+        return: "enter",
+        enter: "enter",
+        space: "space",
+        spacebar: "space",
+    };
+    const order = ["ctrl", "alt", "shift", "cmd"];
+    const parts = raw
+        .split("+")
+        .map((p) => p.trim())
+        .filter(Boolean)
+        .map((p) => aliasMap[p.toLowerCase()] ?? p.toLowerCase());
+    const unique = Array.from(new Set(parts));
+    const mods = order.filter((m) => unique.includes(m));
+    const rest = unique.filter((k) => !order.includes(k)).sort();
+    return [...mods, ...rest].join("+");
+}
+
+function buildHotkeyTester() {
+    const modKeys = new Set(["Control", "Alt", "Shift", "Super", "Command"]);
+    const modOrder = ["Control", "Alt", "Shift", "Super", "Command"];
+    let listening = false;
+
+    const comboEl = view("x")
+        .class("lg-key-combo")
+        .add(txt(t("点击此处开始按键测试"), true));
+    const statusEl = view("x")
+        .class("lg-key-status")
+        .style({ display: "none" });
+    const stageBtn = button(comboEl)
+        .class("lg-key-stage")
+        .style({ width: "100%", height: "auto" });
+
+    function normalizeKeyFromEvent(e: KeyboardEvent): string {
+        if (e.key === "Control" || e.key === "Alt" || e.key === "Shift") {
+            return e.key;
+        }
+        if (e.key === "Meta" || e.key === "OS") {
+            return isMac ? "Command" : "Super";
+        }
+        if (/^F([1-9]|1[0-9]|2[0-4])$/.test(e.key)) {
+            return e.key;
+        }
+        if (e.code?.startsWith("Key") && e.code.length === 4) {
+            return e.code.slice(3).toUpperCase();
+        }
+        if (e.code?.startsWith("Digit") && e.code.length === 6) {
+            return e.code.slice(5);
+        }
+        return jsKey2ele(macKeyFomat(e.key));
+    }
+
+    function renderBadges(keys: string[]) {
+        const displayKeys = keys.filter(Boolean).map((k) => {
+            const info = jsKeyCodeDisplay(ele2jsKeyCode(k));
+            return isMac ? (info.symble ?? info.primary) : info.primary;
+        });
+        comboEl.clear().add(displayKeys.map((k) => ele("kbd").add(noI18n(k))));
+    }
+
+    function findConflicts(comboRaw: string): string[] {
+        const target = normalizeShortcutForCompare(comboRaw);
+        if (!target) return [];
+        const conflicts: string[] = [];
+
+        const globalShortcuts = getSet("快捷键") || {};
+        for (const [key, item] of Object.entries(globalShortcuts)) {
+            const val = item?.key;
+            if (val && normalizeShortcutForCompare(val) === target) {
+                const label =
+                    s[`快捷键.${key}.key` as SettingPath]?.name ?? key;
+                conflicts.push(label);
+            }
+        }
+
+        const toolShortcuts = getSet("工具快捷键") || {};
+        for (const [key, val] of Object.entries(toolShortcuts)) {
+            if (val && normalizeShortcutForCompare(val) === target) {
+                const label =
+                    s[`工具快捷键.${key}` as SettingPath]?.name ?? key;
+                conflicts.push(`${t("工具栏")} · ${label}`);
+            }
+        }
+
+        const globalToolShortcuts = getSet("全局工具快捷键") || {};
+        for (const [key, val] of Object.entries(globalToolShortcuts)) {
+            if (val && normalizeShortcutForCompare(val) === target) {
+                const label =
+                    s[`全局工具快捷键.${key}` as SettingPath]?.name ?? key;
+                conflicts.push(`${t("全局工具")} · ${label}`);
+            }
+        }
+
+        return Array.from(new Set(conflicts));
+    }
+
+    function onWindowKeyDown(e: KeyboardEvent) {
+        if (!listening) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.repeat) return;
+
+        if (
+            e.key === "Escape" &&
+            !e.ctrlKey &&
+            !e.altKey &&
+            !e.shiftKey &&
+            !e.metaKey
+        ) {
+            stopListening();
+            return;
+        }
+
+        const keys: string[] = [];
+        if (e.ctrlKey) keys.push("Control");
+        if (e.altKey) keys.push("Alt");
+        if (e.shiftKey) keys.push("Shift");
+        if (e.metaKey) keys.push(isMac ? "Command" : "Super");
+
+        const k = normalizeKeyFromEvent(e);
+        if (!modKeys.has(k)) {
+            keys.push(k);
+        }
+        const unique = Array.from(new Set(keys.filter(Boolean)));
+        const ordered = [
+            ...modOrder.filter((m) => unique.includes(m)),
+            ...unique.filter((item) => !modKeys.has(item)),
+        ];
+        renderBadges(ordered);
+
+        if (!modKeys.has(k)) {
+            const comboStr = ordered.join("+");
+            const conflicts = findConflicts(comboStr);
+            statusEl.style({ display: "flex" });
+            statusEl.el.classList.toggle("conflict", conflicts.length > 0);
+            statusEl.el.classList.toggle("clean", conflicts.length === 0);
+            statusEl.clear().add([
+                txt(
+                    conflicts.length > 0
+                        ? t("与「{name}」快捷键冲突").replace(
+                              "{name}",
+                              conflicts.join("、"),
+                          )
+                        : t("无冲突 · 可安全使用"),
+                    true,
+                ).style({ fontWeight: 600 }),
+                txt(noI18n(comboStr)).style({
+                    fontFamily: "var(--monospace)",
+                    fontSize: "11.5px",
+                    opacity: 0.75,
+                }),
+            ]);
+        }
+    }
+
+    function stopListening() {
+        listening = false;
+        stageBtn.el.classList.remove("listening");
+        window.removeEventListener("keydown", onWindowKeyDown, true);
+        if (cleanupHotkeyTester === stopListening) {
+            cleanupHotkeyTester = null;
+        }
+        if (!comboEl.el.querySelector("kbd")) {
+            comboEl.clear().add(txt(t("点击此处开始按键测试"), true));
+        }
+    }
+
+    function startListening() {
+        cleanupHotkeyTester?.();
+        listening = true;
+        stageBtn.el.classList.add("listening");
+        comboEl
+            .clear()
+            .add(txt(t("正在监听按键，请按下任意组合键（Esc 退出）..."), true));
+        window.addEventListener("keydown", onWindowKeyDown, true);
+        cleanupHotkeyTester = stopListening;
+    }
+
+    stageBtn.on("click", () => {
+        if (listening) {
+            stopListening();
+        } else {
+            startListening();
+        }
+    });
+
+    return view("y")
+        .class("lg-surface", "lg-key-tester")
+        .style({ marginBottom: "18px" })
+        .add([
+            view("y")
+                .style({ gap: "2px" })
+                .add([
+                    txt(t("快捷键实时测试与冲突检测"), true).style({
+                        fontSize: "15.5px",
+                        fontWeight: 700,
+                    }),
+                    comment(
+                        t(
+                            "点击下方测试区并按下任意组合键，实时查看键帽组合与当前快捷键冲突情况",
+                        ),
+                    ),
+                ]),
+            stageBtn,
+            statusEl,
+        ]);
+}
+
 function buildDashboardHero() {
     const clipKey = formatShortcutBadge(getSet("快捷键.截屏搜索")?.key || "F1");
     const quickKey = formatShortcutBadge(getSet("快捷键.快速截屏")?.key);
@@ -6268,6 +6919,75 @@ function buildDashboardHero() {
             }),
         );
 
+    const activePresetId = localStorage.getItem(PRESET_STORAGE_KEY);
+    const presetSection = view("y")
+        .style({ gap: "8px", marginTop: "2px" })
+        .add([
+            view("x")
+                .style({
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "8px",
+                })
+                .add([
+                    txt(t("场景模式一键切换"), true).style({
+                        fontSize: "12.5px",
+                        fontWeight: 650,
+                        color: cssColor.font.light,
+                    }),
+                ]),
+            view()
+                .class("lg-preset-grid")
+                .add(
+                    PRESET_CONFIGS.map((preset) => {
+                        const isActive = activePresetId === preset.id;
+                        return button([
+                            view("x")
+                                .style({
+                                    alignItems: "center",
+                                    justifyContent: "space-between",
+                                    width: "100%",
+                                    gap: "6px",
+                                })
+                                .add([
+                                    view("x")
+                                        .style({
+                                            alignItems: "center",
+                                            gap: "7px",
+                                        })
+                                        .add([
+                                            inlineIconEl(preset.icon, 15),
+                                            txt(t(preset.name), true).style({
+                                                fontSize: "13.5px",
+                                                fontWeight: 650,
+                                            }),
+                                        ]),
+                                    isActive
+                                        ? txt(t("当前"), true)
+                                              .class("pun-pill")
+                                              .style({
+                                                  fontSize: "10px",
+                                                  padding: "1px 7px",
+                                              })
+                                        : "",
+                                ]),
+                            txt(t(preset.desc), true).style({
+                                fontSize: "11px",
+                                color: cssColor.font.light,
+                                lineHeight: "1.4",
+                            }),
+                        ])
+                            .class(
+                                "lg-preset-card",
+                                "pun-no-icon-box",
+                                ...(isActive ? ["active"] : []),
+                            )
+                            .style({ height: "auto" })
+                            .on("click", () => applyWorkflowPreset(preset.id));
+                    }),
+                ),
+        ]);
+
     const hero = view("y")
         .class(heroBannerClass, "lg-hero-surface")
         .add([
@@ -6335,6 +7055,7 @@ function buildDashboardHero() {
                 })
                 .add(cards),
             toggleStrip,
+            presetSection,
         ]);
     return hero;
 }
@@ -6561,6 +7282,58 @@ function buildClipHistoryPage() {
         filterRow.add(b);
     }
 
+    const autoRecordSwitch = xSwitch().sv(getSet("截图历史.开启") ?? true);
+    autoRecordSwitch.on("input", () => {
+        const enabled = autoRecordSwitch.gv;
+        setSet("截图历史.开启", enabled);
+        showToast(
+            `${t("自动记录截图历史")}: ${enabled ? t("已开启") : t("已关闭")}`,
+            "success",
+            1400,
+        );
+    });
+
+    const maxHistoryNumber = xNumber(t("张"), {
+        min: 10,
+        max: 500,
+        step: 10,
+    }).sv(getSet("截图历史.最大数量") ?? 100);
+    maxHistoryNumber.on("input", () => {
+        const raw = maxHistoryNumber.gv;
+        if (!Number.isFinite(raw)) return;
+        const clamped = Math.max(10, Math.min(500, Math.round(raw)));
+        setSet("截图历史.最大数量", clamped);
+    });
+
+    const historyPrefsRow = view("x", "wrap")
+        .style({
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "12px",
+            paddingTop: "10px",
+            borderTop: "1px solid var(--lg-rim-side, var(--border-subtle))",
+        })
+        .add([
+            view("x")
+                .style({ alignItems: "center", gap: "10px" })
+                .add([
+                    txt(t("自动记录截图历史"), true).style({
+                        fontSize: "13px",
+                        fontWeight: 600,
+                    }),
+                    autoRecordSwitch,
+                ]),
+            view("x")
+                .style({ alignItems: "center", gap: "10px" })
+                .add([
+                    txt(t("历史保留上限"), true).style({
+                        fontSize: "13px",
+                        fontWeight: 600,
+                    }),
+                    maxHistoryNumber,
+                ]),
+        ]);
+
     const toolbar = view("y")
         .class("lg-surface")
         .style({ padding: "14px 16px", gap: "12px" })
@@ -6636,6 +7409,7 @@ function buildClipHistoryPage() {
                         ]),
                 ]),
             filterRow,
+            historyPrefsRow,
         ]);
 
     const gridWrap = view();
@@ -6881,6 +7655,9 @@ async function showPage(page: (typeof main)[0] | undefined) {
         return;
     }
     const seq = ++showPageSeq;
+    cleanupHotkeyTester?.();
+    cleanupHotkeyTester = null;
+    syncLgLabPreview = null;
     mainView.clear();
     mainViewP.el.scrollTop = 0;
     mainView.el.style.animation = "none";
@@ -6899,6 +7676,12 @@ async function showPage(page: (typeof main)[0] | undefined) {
     if (page.isClipHistory) {
         mainView.add(buildClipHistoryPage());
         return;
+    }
+    if (page.isStyle) {
+        mainView.add(buildLiquidGlassLab());
+    }
+    if (page.isHotkey) {
+        mainView.add(buildHotkeyTester());
     }
     if (page.settings && page.settings.length > 0) {
         const card = view("y").class(settingCardClass, "lg-surface");
@@ -7015,7 +7798,7 @@ function about() {
                 {},
                 {
                     "&:hover": {
-                        "--logo-blur": "#2563eb66",
+                        "--logo-blur": "rgba(255, 255, 255, 0.35)",
                         transform: "scale(1.06)",
                     },
                 },
@@ -7173,17 +7956,17 @@ function about() {
         borderRadius: "999px",
         fontSize: "12.5px",
         fontWeight: "500",
-        backgroundColor: "var(--surface-2)",
-        border: "1px solid var(--border-subtle)",
     };
 
     const actionLinks = view("x", "wrap")
         .style({ gap: "8px", justifyContent: "center" })
         .add([
             a(packageJson.homepage)
+                .class("lg-chip")
                 .style(chipLinkStyle)
                 .add(noI18n("GitHub 主页")),
             a(renderSendSync("feedbackBug", []))
+                .class("lg-chip")
                 .style(chipLinkStyle)
                 .add("反馈问题"),
             a(
@@ -7191,9 +7974,11 @@ function about() {
                     { title: "建议在……添加……功能/改进" },
                 ]),
             )
+                .class("lg-chip")
                 .style(chipLinkStyle)
                 .add("提供建议"),
             a("https://www.gnu.org/licenses/gpl-3.0.html")
+                .class("lg-chip")
                 .style(chipLinkStyle)
                 .add(noI18n(`${packageJson.license} 协议`)),
             version,
@@ -7301,9 +8086,6 @@ const sideBar = view("y")
         width: "256px",
         height: "100vh",
         overflowY: "auto",
-        backgroundColor: "var(--surface-glass)",
-        backdropFilter: "blur(20px) saturate(160%)",
-        borderRight: "1px solid var(--border-subtle)",
         gap: "2px",
     })
     .class(
@@ -7381,7 +8163,7 @@ const brandHeader = view("y")
                         fontSize: "10.5px",
                         fontFamily: "var(--monospace)",
                         padding: "1px 6px",
-                        borderRadius: "6px",
+                        borderRadius: "999px",
                         backgroundColor: "rgba(255, 255, 255, 0.22)",
                     }),
                 ])
@@ -7435,22 +8217,22 @@ const searchCountBadge = txt("").class("pun-pill").style({
     padding: "1px 8px",
     pointerEvents: "none",
 });
-const searchClearBtn = button("×").attr({ title: "清空搜索" }).style({
-    display: "none",
-    position: "absolute",
-    right: "66px",
-    top: "50%",
-    transform: "translateY(-50%)",
-    width: "22px",
-    height: "22px",
-    padding: "0",
-    borderRadius: "999px",
-    border: "none",
-    outline: "none",
-    backgroundColor: "var(--surface-2)",
-    fontSize: "14px",
-    lineHeight: "1",
-});
+const searchClearBtn = button("×")
+    .class("lg-chip")
+    .attr({ title: "清空搜索" })
+    .style({
+        display: "none",
+        position: "absolute",
+        right: "66px",
+        top: "50%",
+        transform: "translateY(-50%)",
+        width: "22px",
+        height: "22px",
+        padding: "0",
+        borderRadius: "999px",
+        fontSize: "14px",
+        lineHeight: "1",
+    });
 const searchWrap = view()
     .class("lg-nodrag")
     .style({
@@ -7599,6 +8381,7 @@ function applyLiquidGlassMode(
         btn.el.classList.toggle("active", id === valid.id);
     }
     syncLgModeThumb();
+    syncLgLabPreview?.();
     if (syncNative) {
         renderSend("setting_glass_material", [valid.material]);
     }
@@ -7616,6 +8399,7 @@ for (const m of lgModes) {
 }
 const initialLgValid = lgModes.find((m) => m.id === savedLgMode) ?? lgModes[0];
 applyLiquidGlassMode(initialLgValid.id, false, false);
+applyLiquidGlassLab(loadLiquidGlassLab(), false);
 requestAnimationFrame(() => {
     syncLgModeThumb();
     if (initialLgValid.material !== "acrylic") {
@@ -7625,9 +8409,321 @@ requestAnimationFrame(() => {
 });
 window.addEventListener("resize", syncLgModeThumb);
 
+type CommandPaletteItem = {
+    id: string;
+    title: string;
+    category: string;
+    icon: IconType;
+    keywords?: string;
+    run: () => void;
+};
+
+let activeCommandPaletteClose: (() => void) | null = null;
+
+function openCommandPalette() {
+    if (activeCommandPaletteClose) {
+        activeCommandPaletteClose();
+        return;
+    }
+    cleanupHotkeyTester?.();
+    cleanupHotkeyTester = null;
+
+    const commands: CommandPaletteItem[] = [
+        {
+            id: "act-clip",
+            title: t("立即区域截图"),
+            category: t("快捷操作"),
+            icon: "rect_select",
+            keywords: "clip screenshot capture 截屏",
+            run: () => renderSend("setting_quick_action", ["clip"]),
+        },
+        {
+            id: "act-quick-clip",
+            title: t("全屏快截"),
+            category: t("快捷操作"),
+            icon: "camera",
+            keywords: "fullscreen quick clip 快速截屏",
+            run: () => renderSend("setting_quick_action", ["quick_clip"]),
+        },
+        {
+            id: "act-ding",
+            title: t("剪贴板贴图"),
+            category: t("快捷操作"),
+            icon: "ding",
+            keywords: "pin clipboard ding 置顶",
+            run: () => renderSend("setting_quick_action", ["ding_clipboard"]),
+        },
+        {
+            id: "act-img-search",
+            title: t("打开以图搜图"),
+            category: t("快捷操作"),
+            icon: "search",
+            keywords: "reverse image search 搜图",
+            run: () => renderSend("setting_quick_action", ["image_search"]),
+        },
+        {
+            id: "act-record",
+            title: t("开启超级录屏"),
+            category: t("快捷操作"),
+            icon: "record",
+            keywords: "record video screen 录屏",
+            run: () => renderSend("setting_quick_action", ["super_record"]),
+        },
+        {
+            id: "act-history-dir",
+            title: t("打开截图历史文件夹"),
+            category: t("快捷操作"),
+            icon: "file",
+            keywords: "history folder dir 历史 目录",
+            run: () => renderSend("clip_history_open_dir", []),
+        },
+        ...lgModes.map((m) => ({
+            id: `lg-${m.id}`,
+            title: `${t("液态玻璃")}：${m.label}`,
+            category: t("外观材质"),
+            icon: "opacity" as IconType,
+            keywords: `glass acrylic mica blur ${m.id}`,
+            run: () => applyLiquidGlassMode(m.id, true, true),
+        })),
+        ...PRESET_CONFIGS.map((p) => ({
+            id: `preset-${p.id}`,
+            title: `${t("场景预设")}：${t(p.name)}`,
+            category: t("场景模式"),
+            icon: p.icon,
+            keywords: `preset workflow mode ${p.id} ${t(p.desc)}`,
+            run: () => applyWorkflowPreset(p.id),
+        })),
+        ...main.map((p, idx) => ({
+            id: `page-${idx}`,
+            title: `${t("前往")}：${p.pageName}`,
+            category: t("页面导航"),
+            icon: p.icon ?? "setting",
+            keywords: `page nav goto ${p.desc ?? ""}`,
+            run: () => jumpToPage(idx),
+        })),
+        {
+            id: "cfg-export",
+            title: t("导出配置备份"),
+            category: t("配置管理"),
+            icon: "save",
+            keywords: "export config json backup 备份",
+            run: () => void exportConfigBackup(),
+        },
+        {
+            id: "cfg-import",
+            title: t("导入配置备份"),
+            category: t("配置管理"),
+            icon: "open",
+            keywords: "import config json restore 还原",
+            run: () => void importConfigBackup(),
+        },
+    ];
+
+    const overlay = view("y").class("lg-cmd-overlay").addInto();
+    const cmdInput = input()
+        .class("lg-cmd-input")
+        .attr({ placeholder: t("输入命令、功能、场景或页面名称...") });
+    const listEl = view("y").class("lg-cmd-list");
+
+    let filtered: CommandPaletteItem[] = commands;
+    let activeIdx = 0;
+    let itemEls: ReturnType<typeof button>[] = [];
+
+    function fuzzyScore(text: string, query: string): number {
+        if (!query) return 1;
+        const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+        const hay = text.toLowerCase();
+        let score = 0;
+        for (const term of terms) {
+            const idx = hay.indexOf(term);
+            if (idx !== -1) {
+                score += idx === 0 ? 4 : 2;
+                continue;
+            }
+            let pos = 0;
+            let matched = true;
+            for (const ch of term) {
+                const next = hay.indexOf(ch, pos);
+                if (next === -1) {
+                    matched = false;
+                    break;
+                }
+                pos = next + 1;
+            }
+            if (!matched) return 0;
+            score += 1;
+        }
+        return score;
+    }
+
+    function updateActive(nextIdx: number, scroll = true) {
+        if (filtered.length === 0) return;
+        activeIdx = (nextIdx + filtered.length) % filtered.length;
+        for (const [idx, el] of itemEls.entries()) {
+            el.el.classList.toggle("active", idx === activeIdx);
+        }
+        if (scroll) {
+            itemEls[activeIdx]?.el.scrollIntoView({ block: "nearest" });
+        }
+    }
+
+    function executeActive() {
+        const target = filtered[activeIdx];
+        if (!target) return;
+        close();
+        target.run();
+    }
+
+    function renderList() {
+        const q = cmdInput.gv.trim();
+        filtered = q
+            ? commands
+                  .map((cmd) => ({
+                      cmd,
+                      score: fuzzyScore(
+                          `${cmd.title} ${cmd.category} ${cmd.keywords ?? ""}`,
+                          q,
+                      ),
+                  }))
+                  .filter((x) => x.score > 0)
+                  .sort((a, b) => b.score - a.score)
+                  .map((x) => x.cmd)
+            : commands;
+
+        activeIdx = 0;
+        itemEls = [];
+        listEl.clear();
+
+        if (filtered.length === 0) {
+            listEl.add(
+                txt(t("没有匹配的命令"), true).style({
+                    padding: "24px 12px",
+                    textAlign: "center",
+                    fontSize: "13px",
+                    color: cssColor.font.light,
+                }),
+            );
+            return;
+        }
+
+        for (const [idx, cmd] of filtered.entries()) {
+            const btn = button([
+                view("x")
+                    .style({
+                        alignItems: "center",
+                        gap: "10px",
+                        minWidth: 0,
+                    })
+                    .add([
+                        inlineIconEl(cmd.icon, 15),
+                        txt(cmd.title, true).style({
+                            fontSize: "13.5px",
+                            fontWeight: 550,
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                        }),
+                    ]),
+                txt(cmd.category, true).class("pun-pill").style({
+                    fontSize: "10.5px",
+                    padding: "1px 8px",
+                    flexShrink: 0,
+                }),
+            ])
+                .class(
+                    "lg-cmd-item",
+                    "pun-no-icon-box",
+                    ...(idx === 0 ? ["active"] : []),
+                )
+                .style({ height: "auto" })
+                .on("mouseenter", () => updateActive(idx, false))
+                .on("click", () => {
+                    activeIdx = idx;
+                    executeActive();
+                });
+            itemEls.push(btn);
+            listEl.add(btn);
+        }
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            close();
+        } else if (e.key === "ArrowDown") {
+            e.preventDefault();
+            e.stopPropagation();
+            updateActive(activeIdx + 1);
+        } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            e.stopPropagation();
+            updateActive(activeIdx - 1);
+        } else if (e.key === "Enter") {
+            e.preventDefault();
+            e.stopPropagation();
+            executeActive();
+        }
+    };
+
+    const close = () => {
+        window.removeEventListener("keydown", onKeyDown, true);
+        overlay.remove();
+        if (activeCommandPaletteClose === close) {
+            activeCommandPaletteClose = null;
+        }
+    };
+
+    activeCommandPaletteClose = close;
+    window.addEventListener("keydown", onKeyDown, true);
+    overlay.on("click", (e) => {
+        if (e.target === overlay.el) close();
+    });
+    cmdInput.on("input", renderList);
+
+    const modal = view("y")
+        .class("lg-cmd-modal")
+        .add([
+            view("x")
+                .class("lg-cmd-header")
+                .add([
+                    inlineIconEl("search", 16).style({ opacity: 0.65 }),
+                    cmdInput,
+                    ele("kbd").add(noI18n("Esc")).style({ fontSize: "10.5px" }),
+                ]),
+            listEl,
+            view("x")
+                .class("lg-cmd-footer")
+                .add([
+                    txt(t("↑↓ 选择"), true),
+                    txt(t("Enter 执行"), true),
+                    txt(t("Esc 关闭"), true),
+                ]),
+        ]);
+    overlay.add(modal);
+    renderList();
+    requestAnimationFrame(() => cmdInput.el.focus());
+}
+
+button([
+    inlineIconEl("star", 14),
+    txt(t("命令"), true),
+    ele("kbd")
+        .add(noI18n(isMac ? "⌘P" : "Ctrl+P"))
+        .style({ fontSize: "10.5px" }),
+])
+    .class("lg-topbar-cmd-btn", "lg-nodrag", "pun-no-icon-box")
+    .attr({ title: t("打开快捷命令面板") })
+    .on("click", () => openCommandPalette())
+    .addInto(searchBar);
+
 window.addEventListener("keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") {
         e.preventDefault();
+        openCommandPalette();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (activeCommandPaletteClose) activeCommandPaletteClose();
         searchI.el.focus();
         searchI.el.select();
     } else if (e.key === "Escape" && searchI.gv) {
@@ -7687,15 +8783,15 @@ mainViewP.add(
             paddingInline: "28px",
         })
         .add(
-            about()
-                .class(settingCardClass, "lg-surface")
-                .style({ padding: "26px", borderRadius: "22px" }),
+            about().class(settingCardClass, "lg-surface").style({
+                padding: "26px",
+            }),
         ),
 );
 
 const contextMenuP = view()
-    .style({ margin: 0, padding: 0, borderRadius: cssVar("o-padding") })
-    .class(Class.glassBar, Class.smallSize)
+    .style({ margin: 0, padding: 0 })
+    .class(Class.glassBar, Class.smallSize, "lg-context-menu")
     .attr({ popover: "auto" })
     .addInto();
 const contextMenu = view("y")

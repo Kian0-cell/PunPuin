@@ -117,4 +117,46 @@ describe("clipHistory", () => {
         expect(fs.existsSync(e3.filePath)).toBe(false);
         expect(listClipHistory(dir)).toHaveLength(0);
     });
+
+    it("prunes older entries and PNG files when a smaller custom maxItems is applied", () => {
+        const dir = makeTempDir();
+        const e1 = addClipHistory(dir, {
+            buffer: Buffer.from("shot-alpha"),
+            width: 100,
+            height: 100,
+            action: "copy",
+            now: 1000,
+            maxItems: 10,
+        })!;
+        const e2 = addClipHistory(dir, {
+            buffer: Buffer.from("shot-bravo"),
+            width: 120,
+            height: 100,
+            action: "save",
+            now: 6000,
+            maxItems: 10,
+        })!;
+        const e3 = addClipHistory(dir, {
+            buffer: Buffer.from("shot-charlie"),
+            width: 140,
+            height: 100,
+            action: "ding",
+            now: 12000,
+            maxItems: 10,
+        })!;
+        const e4 = addClipHistory(dir, {
+            buffer: Buffer.from("shot-delta"),
+            width: 160,
+            height: 100,
+            action: "ocr",
+            now: 18000,
+            maxItems: 2,
+        })!;
+
+        expect(listClipHistory(dir).map((x) => x.id)).toEqual([e4.id, e3.id]);
+        expect(fs.existsSync(e1.filePath)).toBe(false);
+        expect(fs.existsSync(e2.filePath)).toBe(false);
+        expect(fs.existsSync(e3.filePath)).toBe(true);
+        expect(fs.existsSync(e4.filePath)).toBe(true);
+    });
 });

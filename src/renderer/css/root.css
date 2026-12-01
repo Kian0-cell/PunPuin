@@ -446,6 +446,10 @@ input[type="checkbox"][data-xtype="switch"]:checked:active::after {
     color: inherit;
 }
 
+.pun-color-popover {
+    background: var(--bg);
+}
+
 /* 统一语义组件类 */
 .pun-card {
     background-color: var(--surface);

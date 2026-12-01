@@ -378,6 +378,10 @@ const defaultSetting: setting = {
         自动清除历史记录: false,
         d: 14,
     },
+    截图历史: {
+        开启: true,
+        最大数量: 100,
+    },
     ding_dock: [0, 0],
     贴图: {
         窗口: {

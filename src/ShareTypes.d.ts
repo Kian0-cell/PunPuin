@@ -266,6 +266,10 @@ export interface setting {
         自动清除历史记录: boolean;
         d: number;
     };
+    截图历史: {
+        开启: boolean;
+        最大数量: number;
+    };
     ding_dock: [number, number];
     贴图: {
         窗口: {
