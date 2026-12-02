@@ -6,10 +6,10 @@ import {
     exec,
     execFile,
     execFileSync,
-    execSync,
     spawn,
 } from "node:child_process";
 import {
+    cpSync,
     existsSync,
     mkdir,
     mkdirSync,
@@ -23,7 +23,7 @@ import {
 } from "node:fs";
 import { writeFile as writeFileAsync } from "node:fs/promises";
 import { homedir, release, tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import url from "node:url";
 import {
     app,
@@ -105,7 +105,69 @@ function resolveAssetPath(p: string) {
     return p;
 }
 const tmpDir = join(tmpdir(), "eSearch");
-const clipboardDir = join(tmpDir, "clipboard");
+
+function isSafeExternalUrl(raw: string, allowMailto = false): boolean {
+    if (typeof raw !== "string" || !raw.trim()) return false;
+    try {
+        const parsed = new URL(raw);
+        return (
+            parsed.protocol === "http:" ||
+            parsed.protocol === "https:" ||
+            (allowMailto && parsed.protocol === "mailto:")
+        );
+    } catch {
+        return false;
+    }
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+    const proto = Object.getPrototypeOf(v);
+    return proto === Object.prototype || proto === null;
+}
+
+function stripDangerousKeys(obj: unknown): unknown {
+    if (Array.isArray(obj)) {
+        return obj.map((item) => stripDangerousKeys(item));
+    }
+    if (isPlainObject(obj)) {
+        const out: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(obj)) {
+            if (k === "__proto__" || k === "constructor" || k === "prototype") {
+                continue;
+            }
+            out[k] = stripDangerousKeys(v);
+        }
+        return out;
+    }
+    return obj;
+}
+
+function mergeWithDefaults(
+    defaults: Record<string, unknown>,
+    incoming: Record<string, unknown>,
+): Record<string, unknown> {
+    const result: Record<string, unknown> = structuredClone(defaults);
+    for (const [k, v] of Object.entries(incoming)) {
+        if (k === "__proto__" || k === "constructor" || k === "prototype") {
+            continue;
+        }
+        const defVal = result[k];
+        if (isPlainObject(defVal) && isPlainObject(v)) {
+            result[k] = mergeWithDefaults(defVal, v);
+        } else if (v !== undefined) {
+            result[k] = v;
+        }
+    }
+    return result;
+}
+
+function sanitizeFileExt(type: unknown, fallback = "png"): string {
+    if (typeof type === "string" && /^[a-z0-9]+$/i.test(type)) {
+        return type.toLowerCase();
+    }
+    return fallback;
+}
 
 /** minimist 解析出的值：参数后没跟值时为 boolean，纯数字会被解析为 number */
 type Argv = Record<string, string | number | boolean | string[] | undefined> & {
@@ -177,22 +239,39 @@ try {
     }
 } catch (e) {}
 
+const clipboardDir = join(app.getPath("userData"), "cache", "clipboard");
+
 const store = new Store({
     configPath: join(app.getPath("userData"), "config.json"),
 });
 store.setDefaultData(defaultSetting);
 
 ipcMain.on("store", (e, x) => {
-    if (x.type === "get") {
-        e.returnValue = store.get(x.path);
-    } else if (x.type === "set") {
-        store.set(x.path, x.value);
-    } else if (x.type === "path") {
-        e.returnValue = store.path();
-    } else if (x.type === "getAll") {
-        e.returnValue = store.getAll();
-    } else if (x.type === "setAll") {
-        store.setAll(x.value);
+    const isSync =
+        x?.type === "get" || x?.type === "path" || x?.type === "getAll";
+    try {
+        if (!x || typeof x !== "object") {
+            if (isSync) e.returnValue = null;
+            return;
+        }
+        if (x.type === "get") {
+            e.returnValue = store.get(x.path);
+        } else if (x.type === "set") {
+            store.set(x.path, stripDangerousKeys(x.value));
+        } else if (x.type === "path") {
+            e.returnValue = store.path();
+        } else if (x.type === "getAll") {
+            e.returnValue = store.getAll();
+        } else if (x.type === "setAll") {
+            if (isPlainObject(x.value)) {
+                store.setAll(
+                    stripDangerousKeys(x.value) as Record<string, unknown>,
+                );
+            }
+        }
+    } catch (err) {
+        console.error("store IPC error:", err);
+        if (isSync) e.returnValue = null;
     }
 });
 
@@ -319,27 +398,55 @@ if (!store.get("硬件加速") || startupRenderMode === "software") {
 async function copyText(callback: (t: string) => void) {
     const oClipboard = await clipboard.readText();
     if (process.platform === "darwin") {
-        exec(
-            `osascript -e 'tell application "System Events"' -e 'delay 0.1' -e 'key code 8 using command down' -e 'end tell'`,
+        execFile(
+            "osascript",
+            [
+                "-e",
+                'tell application "System Events"',
+                "-e",
+                "delay 0.1",
+                "-e",
+                "key code 8 using command down",
+                "-e",
+                "end tell",
+            ],
+            () => {},
         );
     } else if (process.platform === "win32") {
-        exec(`"${resolveAssetPath(join(runPath, "lib/copy.exe"))}"`);
+        execFile(
+            resolveAssetPath(join(runPath, "lib/copy.exe")),
+            [],
+            { windowsHide: true },
+            () => {},
+        );
     } else if (process.platform === "linux") {
         // @ts-ignore
         exec(store.get("主搜索功能.linux_copy") || "xdotool key ctrl+c");
     }
     setTimeout(async () => {
-        const t = await clipboard.readText();
-        let v = "";
-        if (oClipboard !== t) v = t;
-        for (const i of store.get("主搜索功能.自动搜索排除")) {
-            if (t.match(i)) {
-                v = "";
-                break;
+        try {
+            const t = await clipboard.readText();
+            let v = "";
+            if (oClipboard !== t) v = t;
+            const excludeList = store.get("主搜索功能.自动搜索排除");
+            if (Array.isArray(excludeList)) {
+                const sample = t.slice(0, 8192);
+                for (const i of excludeList) {
+                    if (typeof i !== "string" || !i) continue;
+                    try {
+                        if (new RegExp(i).test(sample)) {
+                            v = "";
+                            break;
+                        }
+                    } catch {}
+                }
             }
+            callback(v);
+        } finally {
+            try {
+                await clipboard.writeText(oClipboard);
+            } catch {}
         }
-        callback(v);
-        await clipboard.writeText(oClipboard);
     }, 300);
 }
 
@@ -363,10 +470,20 @@ async function readImagePathFromClipboard(items: ClipboardItem[]) {
         if (!value || value.startsWith("#")) continue;
         let path = value;
         try {
-            if (/^file:/i.test(value)) path = url.fileURLToPath(value);
+            if (/^file:/i.test(value)) {
+                const parsed = new URL(value);
+                if (
+                    parsed.hostname &&
+                    parsed.hostname.toLowerCase() !== "localhost"
+                ) {
+                    continue;
+                }
+                path = url.fileURLToPath(parsed);
+            }
         } catch {
             continue;
         }
+        if (/^(\\\\|\/\/)/.test(path)) continue;
         if (!imageFileRe.test(path)) continue;
         try {
             if (statSync(path).isFile()) return path;
@@ -563,7 +680,7 @@ async function argRun(c: string[], first?: boolean) {
             [["p", "path"], 1, t("保存的路径")],
             ["n", 1, t("连拍数")],
             ["dt", 1, t("连拍间隔（ms）")],
-            ["clipborad", 1, t("保存到剪贴板")],
+            ["clipboard", 1, t("保存到剪贴板")],
             [["o", "ocr"], 0, t("文字识别")],
             ["engine", 1, ocrE.join(", ")],
             ["[mode]", 1, ""],
@@ -609,7 +726,7 @@ async function argRun(c: string[], first?: boolean) {
         if (first) app.exit();
     }
     if (argv.config) {
-        shell.openExternal(join(app.getPath("userData"), "config.json"));
+        await shell.openPath(store.path());
         if (first) app.exit();
     }
 
@@ -673,12 +790,24 @@ async function argRun(c: string[], first?: boolean) {
             const screenShots = initScreenShots(...screenShotArgs);
             for (let i = 0; i < n; i++) {
                 setTimeout(async () => {
-                    const image = (
-                        await (await screenShots()).screen[0].capture()
-                    ).toNativeImage();
-                    const buffer = image.toPNG();
-                    const filePath = join(sp, `${i}.png`);
-                    writeFile(filePath, buffer, () => {});
+                    try {
+                        const screens = await screenShots();
+                        const firstScreen = screens.screen[0];
+                        if (!firstScreen) return;
+                        const image = (
+                            await firstScreen.capture()
+                        ).toNativeImage();
+                        const buffer = image.toPNG();
+                        const filePath = join(sp, `${i}.png`);
+                        writeFile(filePath, buffer, (err) => {
+                            if (err)
+                                console.error(
+                                    `连拍第 ${i} 张写入失败: ${err.message}`,
+                                );
+                        });
+                    } catch (err) {
+                        console.error(`连拍第 ${i} 张截屏失败:`, err);
+                    }
                 }, dt * i);
             }
         } else {
@@ -866,6 +995,16 @@ app.whenReady().then(() => {
     initFreeTranslate();
 
     mainHandle("github_download_asset", async ([data], event) => {
+        if (
+            typeof data?.relPath !== "string" ||
+            !data.relPath ||
+            data.relPath.includes("..") ||
+            data.relPath.includes("://") ||
+            data.relPath.includes("\\") ||
+            /\s/.test(data.relPath)
+        ) {
+            throw new Error("Invalid asset path");
+        }
         const bytes = await fetchGitHubBytes(data.relPath, {
             onProgress: (progress) => {
                 mainSend(event.sender, "github_download_progress", [
@@ -1241,6 +1380,10 @@ app.whenReady().then(() => {
     setMenu();
 
     setTray();
+
+    if (store.get("更新.频率") === "start") {
+        void checkUpdate();
+    }
 });
 
 function setTray() {
@@ -2126,13 +2269,14 @@ mainOn("clip_hide", async () => {
     hideClip();
 });
 mainOn("clip_save", async ([type]) => {
+    const safeType = sanitizeFileExt(type, "png");
     const savedPath = store.getString("保存.保存路径.图片");
     const x = await dialog.showSaveDialog({
         title: t("选择要保存的位置"),
         defaultPath: savedPath
-            ? join(savedPath, `${getFileName()}.${type}`)
+            ? join(savedPath, `${getFileName()}.${safeType}`)
             : undefined,
-        filters: [{ name: t("图像"), extensions: [type] }],
+        filters: [{ name: t("图像"), extensions: [safeType] }],
     });
 
     if (x.filePath) {
@@ -2392,7 +2536,7 @@ function sendWinRectCommand(
             if (settled) return;
             settled = true;
             const idx = winRectQueue.indexOf(cb);
-            if (idx >= 0) winRectQueue.splice(idx, 1);
+            if (idx >= 0) winRectQueue[idx] = () => {};
             resolveDone(null);
         }, timeoutMs);
         winRectQueue.push(cb);
@@ -2461,11 +2605,14 @@ function resolveWinRectExePath(): string | null {
         ),
         join(runPath, "lib/win_rect.exe"),
     ];
-    for (const p of packagedCandidates) {
-        if (existsSync(p) && app.isPackaged) return p;
+    if (app.isPackaged) {
+        for (const p of packagedCandidates) {
+            if (existsSync(p)) return p;
+        }
+        return null;
     }
-    const csPath = resolve("script/win_rect.cs");
-    const devOutExe = resolve("lib/win_rect.exe");
+    const csPath = resolve(runPath, "script/win_rect.cs");
+    const devOutExe = resolve(runPath, "lib/win_rect.exe");
     const csc = "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe";
     if (existsSync(csPath) && existsSync(csc)) {
         let needCompile = !existsSync(devOutExe);
@@ -2763,6 +2910,7 @@ async function quickClip() {
                 join(store.getString("快速截屏.路径"), `${getFileName()}.png`),
             );
             if (!image) return;
+            mkdirSync(dirname(filename), { recursive: true });
             writeFileSync(filename, pngBuf);
             recordClipHistoryBuffer(
                 pngBuf,
@@ -2782,14 +2930,19 @@ async function quickClip() {
         }).show();
     }
 }
-function checkFile(name: string, baseName = name, n = 1) {
-    // 检查文件是否存在于当前目录中。
-    if (existsSync(name)) {
-        /* 存在文件，需要重命名 */
-        const name = baseName.replace(/\.(\w+$)/, `(${n}).$1`);
-        return checkFile(name, baseName, n + 1);
+function checkFile(name: string) {
+    if (!existsSync(name)) return name;
+    const hasExt = /\.\w+$/.test(name);
+    for (let n = 1; n <= 10000; n++) {
+        const candidate = hasExt
+            ? name.replace(/\.(\w+)$/, `(${n}).$1`)
+            : `${name}(${n})`;
+        if (!existsSync(candidate)) return candidate;
     }
-    return name;
+    const fallback = `(${Date.now()})`;
+    return hasExt
+        ? name.replace(/\.(\w+)$/, `${fallback}.$1`)
+        : `${name}${fallback}`;
 }
 
 /** 连拍 */
@@ -2801,15 +2954,20 @@ function lianPai(d = store.get("连拍.间隔"), maxN = store.get("连拍.数"))
     mkdirSync(dirPath, { recursive: true });
     for (let i = 0; i < maxN; i++) {
         setTimeout(async () => {
-            const image = (
-                await (await screenShots()).screen[0].capture()
-            ).toNativeImage();
-            const buffer = image.toPNG();
-            const filePath = join(dirPath, `${i}.png`);
-            writeFile(filePath, buffer, (err) => {
-                if (err)
-                    console.error(`连拍第 ${i} 张写入失败: ${err.message}`);
-            });
+            try {
+                const screens = await screenShots();
+                const firstScreen = screens.screen[0];
+                if (!firstScreen) return;
+                const image = (await firstScreen.capture()).toNativeImage();
+                const buffer = image.toPNG();
+                const filePath = join(dirPath, `${i}.png`);
+                writeFile(filePath, buffer, (err) => {
+                    if (err)
+                        console.error(`连拍第 ${i} 张写入失败: ${err.message}`);
+                });
+            } catch (err) {
+                console.error(`连拍第 ${i} 张截屏失败:`, err);
+            }
         }, d * i);
     }
 }
@@ -3026,21 +3184,32 @@ function createSuperRecorderWindow(fixed?: RecordRect) {
         if (_recorder === recorder) _recorder = null;
     });
     recorder.webContents.on("did-finish-load", () => {
-        desktopCapturer.getSources({ types: ["screen"] }).then((sources) => {
-            if (recorder.isDestroyed() || sources.length === 0) return;
-            let dId = sources[0].id;
-            if (fixed) {
-                dId = sources.find((s) => s.display_id === fixed.id)?.id ?? dId;
-            } else {
-                const cursorDisp = screen.getDisplayNearestPoint(
-                    screen.getCursorScreenPoint(),
-                );
-                dId =
-                    sources.find((s) => s.display_id === String(cursorDisp.id))
-                        ?.id ?? dId;
-            }
-            mainSend(recorder.webContents, "superRecorderInit", [dId, fixed]);
-        });
+        desktopCapturer
+            .getSources({ types: ["screen"] })
+            .then((sources) => {
+                if (recorder.isDestroyed() || sources.length === 0) return;
+                let dId = sources[0].id;
+                if (fixed) {
+                    dId =
+                        sources.find((s) => s.display_id === fixed.id)?.id ??
+                        dId;
+                } else {
+                    const cursorDisp = screen.getDisplayNearestPoint(
+                        screen.getCursorScreenPoint(),
+                    );
+                    dId =
+                        sources.find(
+                            (s) => s.display_id === String(cursorDisp.id),
+                        )?.id ?? dId;
+                }
+                mainSend(recorder.webContents, "superRecorderInit", [
+                    dId,
+                    fixed,
+                ]);
+            })
+            .catch((err) => {
+                console.error("desktopCapturer.getSources failed:", err);
+            });
     });
 }
 mainOn("setting_start_clip", async () => {
@@ -3149,46 +3318,62 @@ mainHandle("clip_history_ding", async ([id]) => {
 });
 
 mainHandle("clip_history_save_as", async ([id]) => {
-    const item = resolveClipHistoryFile(app.getPath("userData"), id);
-    if (!item) return null;
-    const saveOpts = {
-        defaultPath: join(
-            store.get("保存.保存路径.图片") || app.getPath("pictures"),
-            `${getFileName()}.png`,
-        ),
-        filters: [{ name: "PNG", extensions: ["png"] }],
-    };
-    const res =
-        settingWindow && !settingWindow.isDestroyed()
-            ? await dialog.showSaveDialog(settingWindow, saveOpts)
-            : await dialog.showSaveDialog(saveOpts);
-    if (res.canceled || !res.filePath) return null;
-    writeFileSync(res.filePath, readFileSync(item.filePath));
-    return res.filePath;
+    try {
+        const item = resolveClipHistoryFile(app.getPath("userData"), id);
+        if (!item) return null;
+        const saveOpts = {
+            defaultPath: join(
+                store.getString("保存.保存路径.图片") ||
+                    app.getPath("pictures"),
+                `${getFileName()}.png`,
+            ),
+            filters: [{ name: "PNG", extensions: ["png"] }],
+        };
+        const res =
+            settingWindow && !settingWindow.isDestroyed()
+                ? await dialog.showSaveDialog(settingWindow, saveOpts)
+                : await dialog.showSaveDialog(saveOpts);
+        if (res.canceled || !res.filePath) return null;
+        writeFileSync(res.filePath, readFileSync(item.filePath));
+        return res.filePath;
+    } catch (err) {
+        console.error("clip_history_save_as failed:", err);
+        return null;
+    }
 });
 
 mainHandle("clip_history_search", async ([id]) => {
-    const item = resolveClipHistoryFile(app.getPath("userData"), id);
-    if (!item) return false;
-    const dataUrl = `data:image/png;base64,${readFileSync(item.filePath).toString("base64")}`;
-    await createMainWindow({
-        type: "image",
-        content: dataUrl,
-        arg0: store.get("以图搜图.引擎"),
-    });
-    return true;
+    try {
+        const item = resolveClipHistoryFile(app.getPath("userData"), id);
+        if (!item) return false;
+        const dataUrl = `data:image/png;base64,${readFileSync(item.filePath).toString("base64")}`;
+        await createMainWindow({
+            type: "image",
+            content: dataUrl,
+            arg0: store.get("以图搜图.引擎"),
+        });
+        return true;
+    } catch (err) {
+        console.error("clip_history_search failed:", err);
+        return false;
+    }
 });
 
 mainHandle("clip_history_ocr", async ([id]) => {
-    const item = resolveClipHistoryFile(app.getPath("userData"), id);
-    if (!item) return false;
-    const dataUrl = `data:image/png;base64,${readFileSync(item.filePath).toString("base64")}`;
-    await createMainWindow({
-        type: "ocr",
-        content: dataUrl,
-        arg0: store.get("OCR.类型"),
-    });
-    return true;
+    try {
+        const item = resolveClipHistoryFile(app.getPath("userData"), id);
+        if (!item) return false;
+        const dataUrl = `data:image/png;base64,${readFileSync(item.filePath).toString("base64")}`;
+        await createMainWindow({
+            type: "ocr",
+            content: dataUrl,
+            arg0: store.get("OCR.类型"),
+        });
+        return true;
+    } catch (err) {
+        console.error("clip_history_ocr failed:", err);
+        return false;
+    }
 });
 
 mainHandle("clip_history_delete", async ([id]) => {
@@ -3242,20 +3427,47 @@ mainHandle("setting_import_config", async () => {
         }
         const raw = readFileSync(res.filePaths[0], "utf8");
         const parsed: unknown = JSON.parse(raw);
-        if (
-            !parsed ||
-            typeof parsed !== "object" ||
-            Array.isArray(parsed) ||
-            Object.getPrototypeOf(parsed) !== Object.prototype
-        ) {
+        if (!isPlainObject(parsed)) {
             return {
                 ok: false,
                 error: "Invalid settings JSON: expected a plain object",
             };
         }
-        const obj = parsed as Record<string, unknown>;
-        store.setAll(obj);
+        const obj = stripDangerousKeys(parsed) as Record<string, unknown>;
+        if (isPlainObject(obj.主搜索功能)) {
+            delete obj.主搜索功能.linux_copy;
+        }
+        delete obj.额外截屏器;
+        const merged = mergeWithDefaults(
+            defaultSetting as unknown as Record<string, unknown>,
+            obj,
+        );
+        const winSize = merged.主页面大小;
+        if (
+            !Array.isArray(winSize) ||
+            winSize.length !== 3 ||
+            typeof winSize[0] !== "number" ||
+            !Number.isFinite(winSize[0]) ||
+            winSize[0] <= 0 ||
+            typeof winSize[1] !== "number" ||
+            !Number.isFinite(winSize[1]) ||
+            winSize[1] <= 0 ||
+            typeof winSize[2] !== "boolean"
+        ) {
+            merged.主页面大小 = [...defaultSetting.主页面大小];
+        }
+        if (!Array.isArray(merged.离线OCR)) {
+            merged.离线OCR = structuredClone(defaultSetting.离线OCR);
+        }
+        if (
+            isPlainObject(merged.主搜索功能) &&
+            !Array.isArray(merged.主搜索功能.自动搜索排除)
+        ) {
+            merged.主搜索功能.自动搜索排除 = [];
+        }
+        store.setAll(merged);
         fixSettingTree();
+        ensureDefaultOfflineTranslator();
         return { ok: true, count: Object.keys(obj).length };
     } catch (err) {
         return {
@@ -3361,16 +3573,17 @@ mainOn("clearCache", () => {
 mainOn("move_user_data", ([target]) => {
     if (typeof target !== "string" || !target) return;
     const toPath = resolve(target);
-    const prePath = app.getPath("userData");
+    const prePath = resolve(app.getPath("userData"));
+    const normTo = process.platform === "win32" ? toPath.toLowerCase() : toPath;
+    const normPre =
+        process.platform === "win32" ? prePath.toLowerCase() : prePath;
+    if (normTo === normPre || normTo.startsWith(normPre + sep)) return;
     mkdirSync(toPath, { recursive: true });
     try {
-        if (process.platform === "win32") {
-            execSync(`xcopy "${prePath}\\**" "${toPath}" /Y /s`);
-        } else {
-            execSync(`cp -r "${prePath}/**" "${toPath}"`);
-        }
-    } catch (error) {}
-    // todo 错误返回
+        cpSync(prePath, toPath, { recursive: true, force: true });
+    } catch (error) {
+        console.error("move_user_data failed:", error);
+    }
 });
 const WIN_RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const WIN_RUN_VALUE = "PunPun";
@@ -3553,6 +3766,14 @@ function normalizeAccelerator(raw: string): string {
 }
 
 mainOn("hotkey", ([type, name, rawKey]) => {
+    if (typeof name !== "string") return false;
+    if (type === "快捷键") {
+        if (!Object.hasOwn(快捷键函数, name)) return false;
+    } else if (type === "快捷键2") {
+        if (!Object.hasOwn(defaultSetting.全局工具快捷键, name)) return false;
+    } else {
+        return false;
+    }
     const [storeKey, action] =
         type === "快捷键"
             ? ([
@@ -4010,15 +4231,24 @@ function forceDingThrogh() {
     const key = store.get("贴图.强制鼠标穿透");
     if (!key) return;
     dingThroghInited = true;
-    globalShortcut.register(key, () => {
-        dingThrogh = !dingThrogh;
-        for (const [_, { win }] of dingOverlayList.entries()) {
-            win.setIgnoreMouseEvents(dingThrogh);
+    try {
+        const ok = globalShortcut.register(key, () => {
+            dingThrogh = !dingThrogh;
+            for (const [_, { win }] of dingOverlayList.entries()) {
+                if (!win.isDestroyed()) win.setIgnoreMouseEvents(dingThrogh);
+            }
+            for (const win of dingSingleList.values()) {
+                if (!win.isDestroyed()) win.setIgnoreMouseEvents(dingThrogh);
+            }
+        });
+        if (!ok) {
+            dingThroghInited = false;
+            console.error(`强制鼠标穿透快捷键注册失败：${key}`);
         }
-        for (const win of dingSingleList.values()) {
-            win.setIgnoreMouseEvents(dingThrogh);
-        }
-    });
+    } catch (err) {
+        dingThroghInited = false;
+        console.error(`强制鼠标穿透快捷键注册异常：${key}`, err);
+    }
 }
 
 mainOnReflect("dingShare", ([data]) => {
@@ -4251,14 +4481,23 @@ const mainWindowL: {
 const mainToSearchL: { [n: number]: Array<number> } = {};
 async function createMainWindow(op: MainWinType) {
     if (store.get("主页面.复用") && Object.keys(mainWindowL).length > 0) {
-        const name = Math.max(
-            ...Object.keys(mainWindowL).map((i) => Number(i)),
-        );
-        const mainWindow = mainWindowL[name].win;
-        op.time = Date.now();
-        mainSend(mainWindow.webContents, "editorInit", [name, op]);
-        if (store.get("主页面.复用后聚焦")) mainWindow.focus();
-        return name;
+        const activeIds: number[] = [];
+        for (const [k, item] of Object.entries(mainWindowL)) {
+            if (item.win.isDestroyed()) {
+                delete mainWindowL[Number(k)];
+                delete mainToSearchL[Number(k)];
+            } else {
+                activeIds.push(Number(k));
+            }
+        }
+        if (activeIds.length > 0) {
+            const name = Math.max(...activeIds);
+            const mainWindow = mainWindowL[name].win;
+            op.time = Date.now();
+            mainSend(mainWindow.webContents, "editorInit", [name, op]);
+            if (store.get("主页面.复用后聚焦")) mainWindow.focus();
+            return name;
+        }
     }
 
     const windowName = Date.now();
@@ -4301,12 +4540,14 @@ async function createMainWindow(op: MainWinType) {
     rendererPath(mainWindow, "editor.html");
 
     await mainWindow.webContents.session.setProxy(store.get("代理"));
+    if (mainWindow.isDestroyed()) return windowName;
 
     if (dev) mainWindow.webContents.openDevTools();
 
     op.time = windowName;
 
     mainWindow.webContents.on("did-finish-load", () => {
+        if (mainWindow.isDestroyed()) return;
         mainWindow.webContents.setZoomFactor(store.get("全局.缩放") || 1.0);
         // 确保切换到index时能传递window_name
         mainSend(mainWindow.webContents, "editorInit", [windowName, op]);
@@ -4322,23 +4563,44 @@ async function createMainWindow(op: MainWinType) {
     });
 
     mainWindow.on("close", () => {
+        if (mainWindow.isDestroyed()) return;
         store.set("主页面大小", [
             mainWindow.getNormalBounds().width,
             mainWindow.getNormalBounds().height,
             mainWindow.isMaximized(),
         ]);
         for (const i of mainWindow.contentView.children) {
-            if (i instanceof WebContentsView) i.webContents.close();
+            if (i instanceof WebContentsView && !i.webContents.isDestroyed()) {
+                browserViewWcIds.delete(i.webContents.id);
+                i.webContents.close();
+            }
         }
     });
 
     mainWindow.on("closed", () => {
+        const viewIds = mainToSearchL[windowName];
+        if (viewIds) {
+            for (const id of [...viewIds]) {
+                const sv = searchWindowL[id];
+                if (sv) {
+                    try {
+                        if (!sv.webContents.isDestroyed()) {
+                            browserViewWcIds.delete(sv.webContents.id);
+                            sv.webContents.close();
+                        }
+                    } catch {}
+                    delete searchWindowL[id];
+                }
+            }
+            delete mainToSearchL[windowName];
+        }
         delete mainWindowL[windowName];
     });
 
     // 浏览器大小适应
     mainWindow.on("resize", () => {
         setTimeout(() => {
+            if (mainWindow.isDestroyed() || !mainWindowL[windowName]) return;
             for (const i of mainWindow.contentView.children) {
                 if (i.getBounds().width !== 0)
                     setViewSize(i, mainWindow, mainWindowL[windowName].browser);
@@ -4379,7 +4641,7 @@ async function createSettingWindow() {
                   backgroundMaterial: "acrylic" as const,
                   titleBarOverlay: {
                       color: "#00000000",
-                      symbolColor: isDark ? "#f8fafc" : "#0f172a",
+                      symbolColor: isDark ? "#ffffff" : "#0a0a0c",
                       height: 46,
                   },
               }
@@ -4417,8 +4679,8 @@ async function createSettingWindow() {
             win.setTitleBarOverlay({
                 color: "#00000000",
                 symbolColor: nativeTheme.shouldUseDarkColors
-                    ? "#f8fafc"
-                    : "#0f172a",
+                    ? "#ffffff"
+                    : "#0a0a0c",
                 height: 46,
             });
             refreshWinGlassComposition(win);
@@ -4532,6 +4794,11 @@ mainOn("openImageSearchTab", async ([data]) => {
 async function createBrowser(windowName: number, url: string) {
     console.log(url);
 
+    const isTranslate = url.startsWith("translate");
+    const isAiVision = url === "./aiVision.html";
+    const isInternal = isTranslate || isAiVision;
+    if (!isInternal && !isSafeExternalUrl(url)) return null;
+
     if (!windowName)
         windowName = await createMainWindow({ type: "text", content: "" });
 
@@ -4541,7 +4808,7 @@ async function createBrowser(windowName: number, url: string) {
     minViews(mainWindow);
     const view = Date.now() * 100 + (++browserViewSeq % 100);
     let webPreferences: Electron.WebPreferences = {};
-    if (url.startsWith("translate") || url === "./aiVision.html") {
+    if (isInternal) {
         webPreferences = {
             nodeIntegration: true,
             contextIsolation: false,
@@ -4551,32 +4818,71 @@ async function createBrowser(windowName: number, url: string) {
     const searchView = new WebContentsView({
         webPreferences,
     });
+    const wcId = searchView.webContents.id;
     searchWindowL[view] = searchView;
+    browserViewWcIds.add(wcId);
+    if (!mainToSearchL[windowName]) mainToSearchL[windowName] = [];
+    mainToSearchL[windowName].push(view);
+
+    const cleanupView = () => {
+        delete searchWindowL[view];
+        browserViewWcIds.delete(wcId);
+        const list = mainToSearchL[windowName];
+        if (list) {
+            const idx = list.indexOf(view);
+            if (idx >= 0) list.splice(idx, 1);
+        }
+    };
+    searchView.webContents.once("destroyed", cleanupView);
+
     await searchView.webContents.session.setProxy(store.get("代理"));
+    if (
+        mainWindow.isDestroyed() ||
+        !mainWindowL[windowName] ||
+        searchView.webContents.isDestroyed()
+    ) {
+        cleanupView();
+        try {
+            if (!searchView.webContents.isDestroyed()) {
+                searchView.webContents.close();
+            }
+        } catch {}
+        return null;
+    }
     mainWindow.contentView.addChildView(searchView);
 
-    if (url.startsWith("translate")) {
+    if (isInternal) {
+        searchView.webContents.on("will-navigate", (event) => {
+            event.preventDefault();
+        });
+    }
+
+    if (isTranslate) {
         rendererPath2(searchView.webContents, "translate.html", {
             query: { text: url.replace("translate/?text=", "") },
         });
-    } else if (url === "./aiVision.html") {
+    } else if (isAiVision) {
         rendererPath2(searchView.webContents, "aiVision.html", {});
     } else {
+        if (!isSafeExternalUrl(url)) {
+            mainWindow.contentView.removeChildView(searchView);
+            cleanupView();
+            searchView.webContents.close();
+            return null;
+        }
         searchView.webContents.setUserAgent(BROWSER_VIEW_UA);
         searchView.webContents.loadURL(url);
     }
     const bSize = mainWindowL[windowName].browser;
     setViewSize(searchView, mainWindow, bSize);
-    searchView.webContents.setWindowOpenHandler(({ url }) => {
-        if (url.startsWith("http") || url.startsWith("https"))
-            createBrowser(windowName, url);
+    searchView.webContents.setWindowOpenHandler(({ url: nextUrl }) => {
+        if (isSafeExternalUrl(nextUrl)) createBrowser(windowName, nextUrl);
         return { action: "deny" };
     });
     if (dev) searchView.webContents.openDevTools();
     if (!mainWindow.isDestroyed())
         mainSend(mainWindow.webContents, "browserNew", [view, url]);
 
-    browserViewWcIds.add(searchView.webContents.id);
     searchView.webContents.session.setPermissionRequestHandler(
         (wc, permission, cb) => cb(allowOwnClipboard(wc, permission)),
     );
@@ -4592,9 +4898,9 @@ async function createBrowser(windowName: number, url: string) {
         if (!mainWindow.isDestroyed())
             mainSend(mainWindow.webContents, "browserIcon", [view, favlogo[0]]);
     });
-    searchView.webContents.on("did-navigate", (_event, url) => {
+    searchView.webContents.on("did-navigate", (_event, navUrl) => {
         if (!mainWindow.isDestroyed())
-            mainSend(mainWindow.webContents, "browserUrl", [view, url]);
+            mainSend(mainWindow.webContents, "browserUrl", [view, navUrl]);
     });
     searchView.webContents.on("did-start-loading", () => {
         if (!mainWindow.isDestroyed())
@@ -4608,6 +4914,7 @@ async function createBrowser(windowName: number, url: string) {
         "did-fail-load",
         (_event, err_code, err_des, _validatedURL, isMainFrame) => {
             if (err_code === -3 || !isMainFrame) return;
+            if (searchView.webContents.isDestroyed()) return;
             rendererPath2(searchView.webContents, "browser_bg.html", {
                 query: {
                     type: "did-fail-load",
@@ -4619,30 +4926,75 @@ async function createBrowser(windowName: number, url: string) {
         },
     );
     searchView.webContents.on("render-process-gone", () => {
+        if (searchView.webContents.isDestroyed()) return;
         rendererPath2(searchView.webContents, "browser_bg.html", {
             query: { type: "render-process-gone" },
         });
         if (dev) searchView.webContents.openDevTools();
     });
     searchView.webContents.on("unresponsive", () => {
+        if (searchView.webContents.isDestroyed()) return;
         rendererPath2(searchView.webContents, "browser_bg.html", {
             query: { type: "unresponsive" },
         });
         if (dev) searchView.webContents.openDevTools();
     });
     searchView.webContents.on("responsive", () => {
-        searchView.webContents.loadURL(url);
+        if (
+            !isInternal &&
+            isSafeExternalUrl(url) &&
+            !searchView.webContents.isDestroyed()
+        ) {
+            searchView.webContents.loadURL(url);
+        }
     });
     searchView.webContents.on("certificate-error", () => {
+        if (searchView.webContents.isDestroyed()) return;
         rendererPath2(searchView.webContents, "browser_bg.html", {
             query: { type: "certificate-error" },
         });
         if (dev) searchView.webContents.openDevTools();
     });
-    return new Promise((resolve: (x: Electron.WebContents) => void) => {
-        searchView.webContents.on("did-finish-load", () => {
-            resolve(searchView.webContents);
-        });
+    return new Promise<Electron.WebContents | null>((resolveDone) => {
+        let settled = false;
+        const finish = (wc: Electron.WebContents | null) => {
+            if (settled) return;
+            settled = true;
+            if (!searchView.webContents.isDestroyed()) {
+                searchView.webContents.removeListener(
+                    "did-finish-load",
+                    onFinish,
+                );
+                searchView.webContents.removeListener("did-fail-load", onFail);
+                searchView.webContents.removeListener("destroyed", onDestroyed);
+            }
+            resolveDone(wc);
+        };
+        const onFinish = () =>
+            finish(
+                searchView.webContents.isDestroyed()
+                    ? null
+                    : searchView.webContents,
+            );
+        const onFail = (
+            _event: Electron.Event,
+            errCode: number,
+            _errDes: string,
+            _validatedURL: string,
+            isMainFrame: boolean,
+        ) => {
+            if (!isMainFrame || errCode === -3) {
+                if (!settled && !searchView.webContents.isDestroyed()) {
+                    searchView.webContents.once("did-fail-load", onFail);
+                }
+                return;
+            }
+            finish(null);
+        };
+        const onDestroyed = () => finish(null);
+        searchView.webContents.once("did-finish-load", onFinish);
+        searchView.webContents.once("did-fail-load", onFail);
+        searchView.webContents.once("destroyed", onDestroyed);
     });
 }
 /**
@@ -4666,16 +5018,25 @@ function viewEvents(
 mainOn("tabView", ([id, arg], e) => {
     const mainWindow = BrowserWindow.fromWebContents(e.sender);
     const searchWindow = searchWindowL[id];
-    if (!mainWindow) return;
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (arg === "home") {
+        minViews(mainWindow);
+        return;
+    }
+    if (!searchWindow || searchWindow.webContents.isDestroyed()) {
+        if (arg === "close") delete searchWindowL[id];
+        return;
+    }
     switch (arg) {
         case "close":
-            mainWindow.contentView.removeChildView(searchWindow);
+            try {
+                mainWindow.contentView.removeChildView(searchWindow);
+            } catch {}
+            browserViewWcIds.delete(searchWindow.webContents.id);
             searchWindow.webContents.close();
             delete searchWindowL[id];
             break;
         case "top": {
-            // 有时直接把主页面当成浏览器打开，这时pid未初始化就触发top了，直接忽略
-            if (!mainWindow) return;
             minViews(mainWindow);
             searchWindow.setVisible(true);
             break;
@@ -4692,9 +5053,6 @@ mainOn("tabView", ([id, arg], e) => {
         case "reload":
             searchWindow.webContents.reload();
             break;
-        case "home":
-            minViews(mainWindow);
-            break;
         case "dev":
             searchWindow.webContents.openDevTools();
             break;
@@ -4702,12 +5060,14 @@ mainOn("tabView", ([id, arg], e) => {
 });
 
 mainOn("openUrl", ([url]) => {
-    shell.openExternal(url);
+    if (isSafeExternalUrl(url, true)) {
+        shell.openExternal(url);
+    }
 });
 
 mainOn("tabViewSize", ([arg2], e) => {
     const mainWindow = BrowserWindow.fromWebContents(e.sender);
-    if (!mainWindow) return;
+    if (!mainWindow || mainWindow.isDestroyed()) return;
     const bSize = Object.values(mainWindowL).find(
         (i) => i.win === mainWindow,
     )?.browser;
@@ -4734,7 +5094,7 @@ function setViewSize(
 
 /** 最小化某个窗口的所有标签页 */
 function minViews(mainWindow?: BrowserWindow) {
-    if (!mainWindow) return;
+    if (!mainWindow || mainWindow.isDestroyed()) return;
     for (const v of mainWindow.contentView.children) {
         v.setVisible(false);
     }
@@ -4742,13 +5102,14 @@ function minViews(mainWindow?: BrowserWindow) {
 
 /** 生成一个文件名 */
 function getFileName() {
-    const saveNameTime = time_format(
-        store.get("保存名称.时间"),
-        new Date(),
-    ).replace("\\", "");
-    const fileName =
+    const saveNameTime = time_format(store.get("保存名称.时间"), new Date());
+    const raw =
         store.get("保存名称.前缀") + saveNameTime + store.get("保存名称.后缀");
-    return fileName;
+    const sanitized = raw
+        .replace(/[\\/:*?"<>|]/g, "_")
+        .replace(/\.\.+/g, "_")
+        .trim();
+    return sanitized || "PunPun";
 }
 
 /** 提示保存成功 */
@@ -4774,13 +5135,14 @@ mainOn("noti", ([{ title, body }]) => {
 });
 
 mainOn("windowIgnoreMouse", ([arg], e) => {
-    BrowserWindow.fromWebContents(e.sender)?.setIgnoreMouseEvents(
-        arg,
-        arg ? { forward: true } : undefined,
-    );
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (!win || win.isDestroyed()) return;
+    win.setIgnoreMouseEvents(arg, arg ? { forward: true } : undefined);
 });
 mainOn("windowClose", (_, e) => {
-    BrowserWindow.fromWebContents(e.sender)?.close();
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (!win || win.isDestroyed()) return;
+    win.close();
 });
 mainOn("windowMax", (_, e) => {
     const win = BrowserWindow.fromWebContents(e.sender);
@@ -4792,23 +5154,27 @@ mainOn("windowMax", (_, e) => {
     win.focus();
 });
 mainOn("windowTop", ([top], e) => {
-    BrowserWindow.fromWebContents(e.sender)?.setAlwaysOnTop(top);
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (!win || win.isDestroyed()) return;
+    win.setAlwaysOnTop(top);
 });
 mainOn("windowTopest", ([top], e) => {
-    BrowserWindow.fromWebContents(e.sender)?.setAlwaysOnTop(
-        top,
-        "screen-saver",
-    );
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (!win || win.isDestroyed()) return;
+    win.setAlwaysOnTop(top, "screen-saver");
 });
 mainOn("windowShow", (_, e) => {
-    BrowserWindow.fromWebContents(e.sender)?.show();
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (!win || win.isDestroyed()) return;
+    win.show();
 });
 
 mainOn("save_file_path", async ([type, isVideo]) => {
+    const safeType = sanitizeFileExt(type, "png");
     const savedPath = isVideo
         ? store.getString("保存.保存路径.视频")
         : store.getString("保存.保存路径.图片");
-    const defaultPath = join(savedPath, `${getFileName()}.${type}`);
+    const defaultPath = join(savedPath, `${getFileName()}.${safeType}`);
     if (store.get("保存.快速保存") && savedPath) {
         return defaultPath;
     }
@@ -4816,7 +5182,10 @@ mainOn("save_file_path", async ([type, isVideo]) => {
         title: t("选择要保存的位置"),
         defaultPath: savedPath ? defaultPath : undefined,
         filters: [
-            { name: isVideo ? t("视频") : t("图像"), extensions: [type] },
+            {
+                name: isVideo ? t("视频") : t("图像"),
+                extensions: [safeType],
+            },
         ],
     });
     return x.filePath;
@@ -5254,9 +5623,17 @@ async function checkUpdate(s手动检查?: boolean) {
     }
     if (store.get("更新.忽略版本") !== firstLabel) {
         if (update) {
+            let safeReleaseUrl =
+                "https://github.com/Kian0-cell/PunPuin/releases";
+            try {
+                const parsed = new URL(first.html_url);
+                if (parsed.protocol === "https:") {
+                    safeReleaseUrl = parsed.toString();
+                }
+            } catch {}
             showVersion({
                 v: firstLabel,
-                url: first.html_url,
+                url: safeReleaseUrl,
             });
         } else if (s手动检查) {
             showVersion();
@@ -5267,7 +5644,8 @@ async function checkUpdate(s手动检查?: boolean) {
 function showVersion(arg?: { v: string; url: string } | "err") {
     let title = "";
     let b = "";
-    let url = "https://github.com/Kian0-cell/PunPuin/releases";
+    const defaultUrl = "https://github.com/Kian0-cell/PunPuin/releases";
+    let targetUrl = defaultUrl;
     if (arg) {
         if (arg === "err") {
             title = t("无法检查更新");
@@ -5275,7 +5653,12 @@ function showVersion(arg?: { v: string; url: string } | "err") {
         } else {
             title = `${app.name} ${t("有新版本：")}${arg.v}`;
             b = `${t("点击下载")}`;
-            url = arg.url;
+            try {
+                const parsed = new URL(arg.url);
+                if (parsed.protocol === "https:") {
+                    targetUrl = parsed.toString();
+                }
+            } catch {}
         }
     } else {
         title = t("已是最新版本");
@@ -5286,9 +5669,12 @@ function showVersion(arg?: { v: string; url: string } | "err") {
         icon: notifyIcon,
     });
     notification.on("click", () => {
-        shell.openExternal(url);
+        try {
+            const parsed = new URL(targetUrl);
+            if (parsed.protocol === "https:") {
+                shell.openExternal(parsed.toString());
+            }
+        } catch {}
     });
     notification.show();
 }
-
-if (store.get("更新.频率") === "start") checkUpdate();

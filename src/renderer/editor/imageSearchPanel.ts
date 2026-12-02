@@ -1,4 +1,4 @@
-import { button, ele, image, input, txt, view } from "dkh-ui";
+import { button, image, input, txt, view } from "dkh-ui";
 import {
     IMAGE_SEARCH_ENGINES,
     type ImageSearchEngine,
@@ -9,7 +9,7 @@ import { renderInvoke, renderSend } from "../../../lib/ipc";
 import store from "../../../lib/store/renderStore";
 import { t } from "../../../lib/translate/translate";
 import { writeText } from "../lib/clipboard";
-import { attachSpotlight, Class, getImgUrl, showToast } from "../root/root";
+import { Class, getImgUrl, showToast } from "../root/root";
 
 export type ImageSearchStudioCallbacks = {
     getWindowName: () => number;
@@ -20,6 +20,15 @@ export type ImageSearchStudioCallbacks = {
 };
 
 type EngineState = "idle" | "loading" | "done" | "error";
+
+function isSafeHttpUrl(raw: string): boolean {
+    try {
+        const u = new URL(raw);
+        return u.protocol === "http:" || u.protocol === "https:";
+    } catch {
+        return false;
+    }
+}
 
 export function createImageSearchStudio(
     parent: ReturnType<typeof view>,
@@ -85,7 +94,6 @@ export function createImageSearchStudio(
     const previewCard = view("y")
         .class("pun-card", "ims_preview_card")
         .addInto(bodyGrid);
-    attachSpotlight(previewCard.el);
 
     const previewImg = image("", "preview")
         .class("ims_preview_img")
@@ -97,12 +105,15 @@ export function createImageSearchStudio(
                 .class("ims_empty_icon", "pun-no-icon-box")
                 .add(image(getImgUrl("img.svg"), "icon").class("icon")),
             txt(t("拖入图片、点击选图或 Ctrl+V 粘贴")).style({
-                fontSize: "12.5px",
+                fontSize: "13.5px",
                 fontWeight: 600,
+                lineHeight: "1.4",
+                color: "var(--font-color)",
                 textAlign: "center",
             }),
             txt(t("支持 PNG / JPG / WebP，自动压缩直达真图检索")).style({
-                fontSize: "11px",
+                fontSize: "12px",
+                lineHeight: "1.45",
                 color: "var(--font-color-l)",
                 textAlign: "center",
             }),
@@ -116,8 +127,8 @@ export function createImageSearchStudio(
         })
         .addInto(previewCard);
 
-    const metaDimEl = txt("—").class("pun-pill");
-    const metaSizeEl = txt("—").class("pun-pill");
+    const metaDimEl = txt("—").class("ims_meta_pill");
+    const metaSizeEl = txt("—").class("ims_meta_pill");
     const metaRow = view("x", "wrap")
         .style({ gap: "6px", alignItems: "center" })
         .add([metaDimEl, metaSizeEl])
@@ -226,7 +237,6 @@ export function createImageSearchStudio(
     const statusBanner = view("y")
         .class("pun-card", "ims_status_banner")
         .addInto(rightCol);
-    attachSpotlight(statusBanner.el);
     const statusTopRow = view("x")
         .style({
             alignItems: "center",
@@ -265,12 +275,9 @@ export function createImageSearchStudio(
 
     for (const [idx, meta] of IMAGE_SEARCH_ENGINES.entries()) {
         const badge = txt(t(meta.tag)).class("ims_engine_status");
-        const dot = view()
-            .class("ims_engine_dot")
-            .style({
-                background: meta.color,
-                boxShadow: `0 0 8px ${meta.color}66`,
-            });
+        const dot = view().class("ims_engine_dot").style({
+            background: meta.color,
+        });
         const card = button([
             view("x")
                 .style({
@@ -302,7 +309,6 @@ export function createImageSearchStudio(
                 store.set("以图搜图.引擎", meta.id);
                 void runEngine(meta.id, false);
             });
-        attachSpotlight(card.el);
         engineCardMap.set(meta.id, { card, badge });
         engineGrid.add(card);
     }
@@ -407,7 +413,7 @@ export function createImageSearchStudio(
             return;
         }
         if (cb.openInExternalBrowser()) {
-            renderSend("openUrl", [res.url]);
+            if (isSafeHttpUrl(res.url)) renderSend("openUrl", [res.url]);
         } else {
             cb.onOpenUrl(res.url);
         }
@@ -451,14 +457,36 @@ export function createImageSearchStudio(
             48,
         );
 
-        const res = await renderInvoke("reverseImageSearch", [
-            {
-                imageDataUrl: currentImageDataUrl,
-                engine,
-                autoFallback,
-                cachedPublicUrl,
-            },
-        ]);
+        let res: ImageSearchResult;
+        try {
+            res = await renderInvoke("reverseImageSearch", [
+                {
+                    imageDataUrl: currentImageDataUrl,
+                    engine,
+                    autoFallback,
+                    cachedPublicUrl,
+                },
+            ]);
+        } catch (err) {
+            if (mySeq !== searchSeq) return;
+            const errMsg = err instanceof Error ? err.message : String(err);
+            engineResults.set(engine, { state: "error", error: errMsg });
+            syncEngineCards();
+            const retryBtn = button(t("重试"))
+                .class("pun-btn-primary", "ims_mini_btn")
+                .on("click", () => void runEngine(engine, false));
+            const switchBtn = button(t("自动切换可用引擎"))
+                .class("ims_mini_btn")
+                .on("click", () => void runEngine("bing", true));
+            setBanner(
+                "error",
+                `${t(meta.name)} ${t("连接失败")}`,
+                errMsg || t("请检查网络或切换其他引擎重试"),
+                100,
+                [retryBtn, switchBtn],
+            );
+            return;
+        }
         if (mySeq !== searchSeq) return;
 
         lastResult = res;
@@ -482,7 +510,10 @@ export function createImageSearchStudio(
 
             const openExtBtn = button(t("外部浏览器打开"))
                 .class("ims_mini_btn")
-                .on("click", () => renderSend("openUrl", [res.url]));
+                .on("click", () => {
+                    if (isSafeHttpUrl(res.url))
+                        renderSend("openUrl", [res.url]);
+                });
             const reopenBtn = button(t("再次打开结果页"))
                 .class("ims_mini_btn")
                 .on("click", () => openSearchOutcome(res));
@@ -524,17 +555,35 @@ export function createImageSearchStudio(
 
     async function runMultiCompare() {
         if (!currentImageDataUrl) return;
+        const mySeq = ++searchSeq;
+        const targetImg = currentImageDataUrl;
         const targets: ImageSearchEngine[] = ["bing", "yandex", "so360"];
         showToast(t("正在同步启动必应、Yandex、360 识图..."), "info", 2200);
         for (const eng of targets) {
-            const res = await renderInvoke("reverseImageSearch", [
-                {
-                    imageDataUrl: currentImageDataUrl,
-                    engine: eng,
-                    autoFallback: false,
-                    cachedPublicUrl,
-                },
-            ]);
+            if (mySeq !== searchSeq || targetImg !== currentImageDataUrl)
+                return;
+            let res: ImageSearchResult;
+            try {
+                res = await renderInvoke("reverseImageSearch", [
+                    {
+                        imageDataUrl: targetImg,
+                        engine: eng,
+                        autoFallback: false,
+                        cachedPublicUrl,
+                    },
+                ]);
+            } catch (err) {
+                if (mySeq !== searchSeq || targetImg !== currentImageDataUrl)
+                    return;
+                engineResults.set(eng, {
+                    state: "error",
+                    error: err instanceof Error ? err.message : String(err),
+                });
+                syncEngineCards();
+                continue;
+            }
+            if (mySeq !== searchSeq || targetImg !== currentImageDataUrl)
+                return;
             if (res.publicImageUrl) cachedPublicUrl = res.publicImageUrl;
             if (res.ok) {
                 engineResults.set(res.engine, {

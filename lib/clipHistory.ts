@@ -39,6 +39,23 @@ function indexPathOf(dir: string) {
     return path.join(dir, INDEX_FILE);
 }
 
+function safeHistoryPath(dir: string, file: string): string | null {
+    if (
+        typeof file !== "string" ||
+        file.length === 0 ||
+        path.basename(file) !== file ||
+        file.includes("..") ||
+        file.includes("/") ||
+        file.includes("\\")
+    ) {
+        return null;
+    }
+    const base = path.resolve(dir);
+    const full = path.resolve(dir, file);
+    if (!full.startsWith(base + path.sep)) return null;
+    return full;
+}
+
 function bufferSignature(buf: Buffer) {
     let h1 = 0x811c9dc5;
     const len = buf.length;
@@ -61,7 +78,8 @@ function readRawIndex(dir: string): ClipHistoryItem[] {
                 Boolean(x) &&
                 typeof x.id === "string" &&
                 typeof x.file === "string" &&
-                typeof x.createdAt === "number",
+                typeof x.createdAt === "number" &&
+                safeHistoryPath(dir, x.file) !== null,
         );
     } catch {
         return [];
@@ -79,8 +97,8 @@ export function listClipHistory(userDataDir: string): ClipHistoryEntry[] {
     const alive: ClipHistoryEntry[] = [];
     let dirty = false;
     for (const item of items) {
-        const filePath = path.join(dir, item.file);
-        if (fs.existsSync(filePath)) {
+        const filePath = safeHistoryPath(dir, item.file);
+        if (filePath && fs.existsSync(filePath)) {
             alive.push({ ...item, filePath });
         } else {
             dirty = true;
@@ -112,14 +130,20 @@ export function addClipHistory(
     fs.mkdirSync(dir, { recursive: true });
 
     const now = input.now ?? Date.now();
-    const maxItems = Math.max(1, input.maxItems ?? DEFAULT_MAX_ITEMS);
+    const rawMax = input.maxItems;
+    const maxItems =
+        typeof rawMax === "number" && Number.isFinite(rawMax)
+            ? Math.max(1, Math.floor(rawMax))
+            : DEFAULT_MAX_ITEMS;
     const sig = bufferSignature(input.buffer);
     const current = readRawIndex(dir);
 
     // 避免同一张截图在「保存并复制」等组合动作中重复写入两条历史
     const latest = current[0];
+    const latestPath = latest ? safeHistoryPath(dir, latest.file) : null;
     if (
         latest &&
+        latestPath &&
         latest.sig === sig &&
         Math.abs(now - latest.createdAt) <= DEDUP_WINDOW_MS
     ) {
@@ -127,12 +151,13 @@ export function addClipHistory(
             latest.savedPath = input.savedPath;
             writeRawIndex(dir, current);
         }
-        return { ...latest, filePath: path.join(dir, latest.file) };
+        return { ...latest, filePath: latestPath };
     }
 
     const id = `${now}_${Math.random().toString(36).slice(2, 8)}`;
     const file = `${id}.png`;
-    const filePath = path.join(dir, file);
+    const filePath = safeHistoryPath(dir, file);
+    if (!filePath) return null;
     fs.writeFileSync(filePath, input.buffer);
 
     const item: ClipHistoryItem = {
@@ -150,8 +175,10 @@ export function addClipHistory(
     const next = [item, ...current];
     const removed = next.splice(maxItems);
     for (const old of removed) {
+        const oldPath = safeHistoryPath(dir, old.file);
+        if (!oldPath) continue;
         try {
-            fs.rmSync(path.join(dir, old.file), { force: true });
+            fs.rmSync(oldPath, { force: true });
         } catch {}
     }
     writeRawIndex(dir, next);
@@ -163,9 +190,12 @@ export function deleteClipHistory(userDataDir: string, id: string): boolean {
     const current = readRawIndex(dir);
     const target = current.find((i) => i.id === id);
     if (!target) return false;
-    try {
-        fs.rmSync(path.join(dir, target.file), { force: true });
-    } catch {}
+    const targetPath = safeHistoryPath(dir, target.file);
+    if (targetPath) {
+        try {
+            fs.rmSync(targetPath, { force: true });
+        } catch {}
+    }
     writeRawIndex(
         dir,
         current.filter((i) => i.id !== id),
@@ -177,8 +207,10 @@ export function clearClipHistory(userDataDir: string): number {
     const dir = getClipHistoryDir(userDataDir);
     const current = readRawIndex(dir);
     for (const item of current) {
+        const itemPath = safeHistoryPath(dir, item.file);
+        if (!itemPath) continue;
         try {
-            fs.rmSync(path.join(dir, item.file), { force: true });
+            fs.rmSync(itemPath, { force: true });
         } catch {}
     }
     writeRawIndex(dir, []);
@@ -192,7 +224,7 @@ export function resolveClipHistoryFile(
     const dir = getClipHistoryDir(userDataDir);
     const item = readRawIndex(dir).find((i) => i.id === id);
     if (!item) return null;
-    const filePath = path.join(dir, item.file);
-    if (!fs.existsSync(filePath)) return null;
+    const filePath = safeHistoryPath(dir, item.file);
+    if (!filePath || !fs.existsSync(filePath)) return null;
     return { ...item, filePath };
 }

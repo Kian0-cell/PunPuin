@@ -72,6 +72,15 @@ import testPhoto from "../assets/sample_picture.svg";
 const packageJson = JSON.parse(_package);
 const isMac = process.platform === "darwin";
 
+function isSafeHttpUrl(raw: string): boolean {
+    try {
+        const u = new URL(raw);
+        return u.protocol === "http:" || u.protocol === "https:";
+    } catch {
+        return false;
+    }
+}
+
 function formatShortcutBadge(raw?: string): string {
     const value = raw?.trim();
     if (!value) return "-";
@@ -113,7 +122,7 @@ import {
 } from "../../../lib/key.js";
 import { xget, xset } from "../../../lib/store/parse";
 import time_format from "../../../lib/time_format";
-import { safeJSONParse, tryD, tryx } from "../../../lib/utils";
+import { safeJSONParse, tryD, tryx, tryxAwait } from "../../../lib/utils";
 import type { IconType, RawIconType } from "../../iconTypes";
 import { runAI } from "../lib/ai";
 import { isDeepStrictEqual } from "../lib/isDeepStrictEqual";
@@ -695,7 +704,7 @@ const s: Partial<settingItem<SettingPath>> = {
                     const fetchModelList = button("获取模型列表").on(
                         "click",
                         async () => {
-                            const [r, error] = tryx(async () => {
+                            const [r, error] = await tryxAwait(async () => {
                                 const url = urlEl.gv;
                                 const key = keyEl.gv;
                                 const res = await fetch(
@@ -706,9 +715,19 @@ const s: Partial<settingItem<SettingPath>> = {
                                         },
                                     },
                                 );
+                                if (!res.ok) {
+                                    throw new Error(
+                                        `HTTP ${res.status}: ${res.statusText}`,
+                                    );
+                                }
                                 const data = (await res.json()) as {
-                                    data: { id: string }[];
+                                    data?: { id: string }[];
                                 };
+                                if (!Array.isArray(data?.data)) {
+                                    throw new Error(
+                                        "Invalid model list response",
+                                    );
+                                }
                                 modelListEl.clear().add(
                                     data.data.map((i) =>
                                         button()
@@ -773,27 +792,28 @@ const s: Partial<settingItem<SettingPath>> = {
                                 view().add([
                                     button("测试").on("click", async () => {
                                         testResult.sv("测试中...");
-                                        const [r, error] = tryx(async () => {
-                                            const t = runAI(
-                                                [
-                                                    {
-                                                        role: "user",
-                                                        content: {
-                                                            text: "Say this is a test",
+                                        const [, error] = await tryxAwait(
+                                            async () => {
+                                                const t = runAI(
+                                                    [
+                                                        {
+                                                            role: "user",
+                                                            content: {
+                                                                text: "Say this is a test",
+                                                            },
                                                         },
+                                                    ],
+                                                    {
+                                                        config: configEl.gv,
+                                                        url: urlEl.gv,
+                                                        key: keyEl.gv,
+                                                        model: modelEl.gv,
                                                     },
-                                                ],
-                                                {
-                                                    config: configEl.gv,
-                                                    url: urlEl.gv,
-                                                    key: keyEl.gv,
-                                                    model: modelEl.gv,
-                                                },
-                                            ).text;
+                                                ).text;
 
-                                            await t;
-                                        });
-                                        await r;
+                                                await t;
+                                            },
+                                        );
                                         if (error) {
                                             testResult.sv(
                                                 noI18n(
@@ -838,7 +858,7 @@ const s: Partial<settingItem<SettingPath>> = {
                 height: "200px",
                 borderRadius: "18px",
                 background: "var(--lg-glass-tile, transparent)",
-                border: "1px dashed var(--lg-rim-side, var(--border-color))",
+                border: "1px dashed var(--lg-hairline, var(--border-color))",
                 position: "relative",
             });
             const screenKeyTipKBD = view()
@@ -3249,7 +3269,7 @@ const settingCardClass = addClass(
                 "color-mix(in srgb, var(--font-color) 14%, transparent)",
         },
         "& > * + *": {
-            borderTop: "1px solid var(--lg-rim-side, var(--border-subtle))",
+            borderTop: "1px solid var(--lg-hairline, var(--border-subtle))",
         },
     },
 );
@@ -4127,11 +4147,14 @@ function sortable() {
 
             const data = e.dataTransfer?.getData(dataType);
             if (!data) return;
-            const { id, group } = JSON.parse(data) as {
-                id: string;
-                group: string;
-            };
-            if (group !== groupId) return;
+            let parsed: { id?: string; group?: string };
+            try {
+                parsed = JSON.parse(data) as { id?: string; group?: string };
+            } catch {
+                return;
+            }
+            const { id, group } = parsed;
+            if (!id || group !== groupId) return;
 
             const el = pack(document.body).query(`[data-${idKey}="${id}"]`);
             if (!el) return;
@@ -6095,6 +6118,7 @@ function isDarkMode() {
 
 function jumpToPage(pageIndex: number) {
     searchI.sv("");
+    searchI.el.classList.remove("has-value");
     searchClearBtn.style({ display: "none" });
     searchCountBadge.style({ display: "none" });
     sideBarG.set(String(pageIndex));
@@ -7311,7 +7335,7 @@ function buildClipHistoryPage() {
             alignItems: "center",
             gap: "12px",
             paddingTop: "10px",
-            borderTop: "1px solid var(--lg-rim-side, var(--border-subtle))",
+            borderTop: "1px solid var(--lg-hairline, var(--border-subtle))",
         })
         .add([
             view("x")
@@ -7906,9 +7930,12 @@ function about() {
                             button(noI18n(`${t("点击下载")} ${item.name}`)).on(
                                 "click",
                                 () => {
-                                    shell.openExternal(
-                                        githubUrl(item.browser_download_url),
+                                    const downloadUrl = githubUrl(
+                                        item.browser_download_url,
                                     );
+                                    if (isSafeHttpUrl(downloadUrl)) {
+                                        shell.openExternal(downloadUrl);
+                                    }
                                 },
                             ),
                         ),
@@ -8124,7 +8151,7 @@ const brandHeader = view("y")
                     width: "36px",
                     height: "36px",
                     borderRadius: "10px",
-                    boxShadow: "0 4px 12px var(--accent-glow)",
+                    boxShadow: "0 4px 12px rgba(0, 0, 0, 0.18)",
                 }),
                 view("y")
                     .style({ gap: "2px", minWidth: 0 })
@@ -8207,7 +8234,7 @@ const searchBar = view("x").class("lg-topbar").style({
     top: 0,
     zIndex: 10,
 });
-const searchCountBadge = txt("").class("pun-pill").style({
+const searchCountBadge = txt("").class("pun-pill", "lg-search-count").style({
     display: "none",
     position: "absolute",
     right: "94px",
@@ -8218,7 +8245,7 @@ const searchCountBadge = txt("").class("pun-pill").style({
     pointerEvents: "none",
 });
 const searchClearBtn = button("×")
-    .class("lg-chip")
+    .class("lg-chip", "lg-search-clear")
     .attr({ title: "清空搜索" })
     .style({
         display: "none",
@@ -8234,10 +8261,11 @@ const searchClearBtn = button("×")
         lineHeight: "1",
     });
 const searchWrap = view()
-    .class("lg-nodrag")
+    .class("lg-nodrag", "lg-search-wrap")
     .style({
         position: "relative",
         flex: "1 1 auto",
+        minWidth: "0",
         maxWidth: "560px",
         display: "flex",
         alignItems: "center",
@@ -8273,14 +8301,14 @@ const searchI = input()
     .attr({ placeholder: t("搜索设置项、功能或快捷键...") })
     .style({
         width: "100%",
-        height: "38px",
+        height: "36px",
         borderRadius: "999px",
-        paddingInline: "40px 158px",
         fontSize: "13.5px",
     })
     .addInto(searchWrap)
     .on("input", () => {
         const hasVal = Boolean(searchI.gv);
+        searchI.el.classList.toggle("has-value", hasVal);
         searchClearBtn.style({ display: hasVal ? "inline-flex" : "none" });
         if (!hasVal) {
             searchCountBadge.style({ display: "none" });
@@ -8315,11 +8343,13 @@ const searchI = input()
 searchCountBadge.addInto(searchWrap);
 searchClearBtn.addInto(searchWrap).on("click", () => {
     searchI.sv("");
+    searchI.el.classList.remove("has-value");
     searchClearBtn.style({ display: "none" });
     searchCountBadge.style({ display: "none" });
     showPage(main.at(Number(sideBarG.get())));
 });
 ele("kbd")
+    .class("lg-search-kbd")
     .add(noI18n(isMac ? "⌘K" : "Ctrl+K"))
     .style({
         position: "absolute",
@@ -8707,7 +8737,7 @@ function openCommandPalette() {
 
 button([
     inlineIconEl("star", 14),
-    txt(t("命令"), true),
+    txt(t("命令"), true).class("lg-cmd-label"),
     ele("kbd")
         .add(noI18n(isMac ? "⌘P" : "Ctrl+P"))
         .style({ fontSize: "10.5px" }),
@@ -8728,6 +8758,7 @@ window.addEventListener("keydown", (e) => {
         searchI.el.select();
     } else if (e.key === "Escape" && searchI.gv) {
         searchI.sv("");
+        searchI.el.classList.remove("has-value");
         searchClearBtn.style({ display: "none" });
         searchCountBadge.style({ display: "none" });
         showPage(main.at(Number(sideBarG.get())));
@@ -8907,11 +8938,11 @@ bindRun();
 showPage(main[0]);
 
 document.body.onclick = (e) => {
-    const el = (e.target as HTMLElement)?.closest("a") as HTMLAnchorElement;
+    if (!(e.target instanceof Element)) return;
+    const el = e.target.closest("a") as HTMLAnchorElement | null;
     if (el) {
         e.preventDefault();
-        if (el.href.startsWith("http") || el.href.startsWith("https")) {
-            e.preventDefault();
+        if (isSafeHttpUrl(el.href)) {
             shell.openExternal(el.href);
         }
     }

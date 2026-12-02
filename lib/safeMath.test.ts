@@ -34,4 +34,12 @@ describe("evalSafeMath", () => {
         expect(evalSafeMath("10; 20")).toBeNull();
         expect(evalSafeMath("Math.max(1, 2)")).toBeNull();
     });
+
+    it("rejects overly long or deeply nested expressions without throwing", () => {
+        expect(
+            evalSafeMath(`${"(".repeat(200)}1${")".repeat(200)}`),
+        ).toBeNull();
+        expect(evalSafeMath(`${"+".repeat(200)}1`)).toBeNull();
+        expect(evalSafeMath(`${"1+".repeat(300)}1`)).toBeNull();
+    });
 });

@@ -52,11 +52,15 @@ function alert(m: string) {
                 .add([
                     txt(t(m), true),
                     button(t("确定"))
-                        .class("pun-btn-primary")
+                        .class("pe-primary-btn")
                         .on("click", () => {
                             d.remove();
                         })
-                        .style({ width: "auto", alignSelf: "flex-end" }),
+                        .style({
+                            width: "auto",
+                            paddingInline: "18px",
+                            alignSelf: "flex-end",
+                        }),
                 ])
                 .class(Class.gap),
         )
@@ -287,15 +291,17 @@ addStyle({
         display: "flex",
         flexDirection: "column",
         flexShrink: 0,
-        backgroundColor: "var(--surface)",
-        borderRight: "1px solid var(--border-subtle)",
+        backgroundColor: "var(--surface-glass)",
+        backdropFilter: "blur(22px) saturate(180%)",
+        borderRight: "1px solid var(--glass-border)",
+        boxShadow: "inset -1px 0 0 var(--border-subtle)",
     },
     ".pe-header": {
-        padding: "12px 14px 10px",
+        padding: "14px 14px 12px",
         borderBottom: "1px solid var(--border-subtle)",
         display: "flex",
         flexDirection: "column",
-        gap: "8px",
+        gap: "9px",
         flexShrink: 0,
     },
     ".pe-scroll": {
@@ -303,28 +309,33 @@ addStyle({
         minHeight: 0,
         overflowY: "auto",
         overflowX: "hidden",
-        padding: "10px 12px 14px",
+        padding: "12px 12px 16px",
         display: "flex",
         flexDirection: "column",
-        gap: "10px",
+        gap: "11px",
     },
     ".pe-footer": {
-        padding: "10px 12px 12px",
-        borderTop: "1px solid var(--border-subtle)",
-        backgroundColor: "var(--surface)",
+        padding: "12px 14px 14px",
+        borderTop: "1px solid var(--glass-border)",
+        backgroundColor: "var(--surface-glass)",
+        backdropFilter: "blur(22px) saturate(180%)",
+        boxShadow: "inset 0 1px 0 var(--glass-highlight)",
         display: "flex",
         flexDirection: "column",
-        gap: "8px",
+        gap: "9px",
         flexShrink: 0,
     },
     ".pe-card": {
-        backgroundColor: "var(--surface-2)",
-        border: "1px solid var(--border-subtle)",
-        borderRadius: "12px",
-        padding: "10px 11px",
+        backgroundColor:
+            "color-mix(in srgb, var(--surface-glass) 78%, transparent)",
+        backdropFilter: "blur(18px) saturate(175%)",
+        border: "1px solid var(--glass-border)",
+        borderRadius: "18px",
+        padding: "12px 14px",
+        boxShadow: "var(--shadow-sm), inset 0 1px 0 var(--glass-highlight)",
         display: "flex",
         flexDirection: "column",
-        gap: "8px",
+        gap: "9px",
     },
     ".pe-card-head": {
         display: "flex",
@@ -365,29 +376,123 @@ addStyle({
             minWidth: 0,
             height: "30px !important",
             fontSize: "12px",
-            borderRadius: "8px",
+            borderRadius: "12px !important",
+            backgroundColor:
+                "color-mix(in srgb, var(--font-color) 5%, transparent) !important",
+            outline: "1px solid var(--border-subtle) !important",
+            transition:
+                "background-color 0.16s ease, outline-color 0.16s ease, box-shadow 0.16s ease",
+        },
+    ".pe-sidebar input[type='number']:hover:not(:disabled):not(:focus-visible), .pe-sidebar input[type='text']:hover:not(:disabled):not(:focus-visible), .pe-sidebar select:hover:not(:disabled)":
+        {
+            backgroundColor:
+                "color-mix(in srgb, var(--font-color) 8%, transparent) !important",
+            outlineColor:
+                "color-mix(in srgb, var(--font-color) 20%, transparent) !important",
+        },
+    ".pe-sidebar input:focus-visible, .pe-sidebar select:focus-visible, .pe-sidebar button:focus-visible":
+        {
+            outlineColor:
+                "color-mix(in srgb, var(--font-color) 32%, transparent) !important",
+            boxShadow:
+                "0 0 0 3px color-mix(in srgb, var(--font-color) 10%, transparent) !important",
         },
     ".pe-sidebar .group": {
         width: "100% !important",
         height: "30px !important",
-        borderRadius: "8px",
+        borderRadius: "12px !important",
+        backgroundColor:
+            "color-mix(in srgb, var(--font-color) 5%, transparent) !important",
+        outline: "1px solid var(--border-subtle) !important",
     },
     ".pe-sidebar .group button": {
         width: "30px !important",
         height: "30px !important",
+        borderRadius: "999px !important",
     },
     ".pe-chip": {
-        height: "24px !important",
-        paddingInline: "8px !important",
-        fontSize: "11px !important",
+        height: "26px !important",
+        paddingInline: "10px !important",
+        fontSize: "11.5px !important",
         borderRadius: "999px !important",
-        backgroundColor: "var(--surface) !important",
+        backgroundColor:
+            "color-mix(in srgb, var(--font-color) 6%, transparent) !important",
+        outline: "1px solid var(--border-subtle) !important",
+        color: "var(--font-color) !important",
+        boxShadow: "inset 0 1px 0 var(--glass-highlight)",
+        transition:
+            "transform 0.2s var(--ease-spring), background-color 0.16s ease, outline-color 0.16s ease, color 0.16s ease",
+    },
+    ".pe-chip:hover": {
+        backgroundColor:
+            "color-mix(in srgb, var(--font-color) 12%, transparent) !important",
+        outlineColor:
+            "color-mix(in srgb, var(--font-color) 20%, transparent) !important",
+    },
+    ".pe-chip:active": {
+        transform: "scale(0.95)",
     },
     ".pe-chip.active": {
-        backgroundColor: "var(--accent-soft) !important",
-        color: "var(--emphasis-color) !important",
-        outlineColor: "var(--emphasis-color) !important",
+        backgroundColor:
+            "color-mix(in srgb, var(--font-color) 90%, var(--bg)) !important",
+        color: "var(--bg) !important",
+        outlineColor: "transparent !important",
         fontWeight: 600,
+        boxShadow: "var(--shadow-sm)",
+    },
+    ".pe-save-btn": {
+        height: "36px !important",
+        borderRadius: "999px !important",
+        backgroundColor:
+            "color-mix(in srgb, var(--font-color) 7%, transparent) !important",
+        outline: "1px solid var(--glass-border) !important",
+        color: "var(--font-color) !important",
+        boxShadow: "inset 0 1px 0 var(--glass-highlight)",
+        transition:
+            "transform 0.2s var(--ease-spring), background-color 0.16s ease, outline-color 0.16s ease",
+    },
+    ".pe-save-btn:hover": {
+        backgroundColor:
+            "color-mix(in srgb, var(--font-color) 12%, transparent) !important",
+        outlineColor:
+            "color-mix(in srgb, var(--font-color) 24%, transparent) !important",
+    },
+    ".pe-save-btn:active": {
+        transform: "scale(0.96)",
+    },
+    ".pe-primary-btn": {
+        height: "36px !important",
+        borderRadius: "999px !important",
+        border: "none !important",
+        outline: "none !important",
+        background:
+            "color-mix(in srgb, var(--font-color) 92%, var(--bg)) !important",
+        color: "var(--bg) !important",
+        fontWeight: "600 !important",
+        boxShadow:
+            "var(--shadow), inset 0 1px 0 color-mix(in srgb, var(--bg) 28%, transparent)",
+        transition:
+            "transform 0.2s var(--ease-spring), opacity 0.16s ease, box-shadow 0.16s ease",
+    },
+    ".pe-primary-btn:hover": {
+        opacity: 0.9,
+        transform: "translateY(-0.5px)",
+        boxShadow: "var(--shadow-lg)",
+    },
+    ".pe-primary-btn:active": {
+        transform: "scale(0.96)",
+    },
+    ".pe-preset-pill": {
+        alignItems: "center",
+        gap: "2px",
+        backgroundColor:
+            "color-mix(in srgb, var(--font-color) 6%, transparent)",
+        border: "1px solid var(--border-subtle)",
+        borderRadius: "999px",
+        paddingLeft: "10px",
+        paddingRight: "3px",
+        height: "26px",
+        boxShadow: "inset 0 1px 0 var(--glass-highlight)",
     },
     ".pe-dot": {
         width: "20px",
@@ -396,15 +501,15 @@ addStyle({
         border: "1.5px solid color-mix(in srgb, var(--font-color) 20%, transparent)",
         cursor: "pointer",
         flexShrink: 0,
-        transition: "transform 0.14s ease, box-shadow 0.14s ease",
+        transition: "transform 0.2s var(--ease-spring), box-shadow 0.16s ease",
     },
     ".pe-dot:hover": {
         transform: "scale(1.14)",
     },
     ".pe-dot.active": {
-        borderColor: "#ffffff",
-        boxShadow: "0 0 0 2px var(--emphasis-color)",
-        transform: "scale(1.12)",
+        borderColor: "var(--bg)",
+        boxShadow: "0 0 0 2px var(--font-color)",
+        transform: "scale(1.14)",
     },
     ".pe-preview-stage": {
         flex: "1 1 0",
@@ -417,8 +522,7 @@ addStyle({
         justifyContent: "center",
         overflow: "hidden",
         padding: "56px 28px 24px",
-        backgroundImage:
-            "radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--emphasis-color) 9%, transparent), transparent 68%)",
+        backgroundColor: "var(--bg)",
     },
     ".pe-stage-bar": {
         position: "absolute",
@@ -429,14 +533,30 @@ addStyle({
         display: "flex",
         alignItems: "center",
         gap: "10px",
-        padding: "5px 12px",
+        padding: "6px 14px",
         borderRadius: "999px",
         fontSize: "12px",
-        backgroundColor: "var(--bar-bg)",
-        backdropFilter: "var(--blur)",
+        backgroundColor: "var(--surface-glass)",
+        backdropFilter: "blur(22px) saturate(185%)",
         border: "1px solid var(--glass-border)",
-        boxShadow: "var(--shadow-sm)",
+        boxShadow: "var(--shadow), inset 0 1px 0 var(--glass-highlight)",
         whiteSpace: "nowrap",
+    },
+    ".pe-stage-pill": {
+        display: "inline-flex",
+        alignItems: "center",
+        padding: "2px 10px",
+        borderRadius: "999px",
+        fontSize: "11.5px",
+        fontWeight: 600,
+        lineHeight: "1.35",
+        backgroundColor:
+            "color-mix(in srgb, var(--font-color) 9%, transparent)",
+        color: "var(--font-color)",
+        border: "1px solid var(--border-subtle)",
+        whiteSpace: "nowrap",
+        transition:
+            "background-color 0.18s ease, transform 0.2s var(--ease-spring)",
     },
     ".pe-canvas-board": {
         position: "relative",
@@ -464,14 +584,15 @@ addStyle({
         width: "12px",
         height: "12px",
         borderRadius: "50%",
-        border: "2px solid var(--emphasis-color)",
+        border: "2px solid #18181b",
         background: "#ffffff",
         boxSizing: "border-box",
         transform: "translate(-50%, -50%)",
         pointerEvents: "auto",
         cursor: "grab",
         zIndex: 5,
-        boxShadow: "0 1px 4px rgba(0, 0, 0, 0.35)",
+        boxShadow:
+            "0 0 0 1px rgba(255, 255, 255, 0.7), 0 2px 6px rgba(0, 0, 0, 0.38)",
     },
     ".transform-handle.edge": {
         width: "10px",
@@ -479,13 +600,34 @@ addStyle({
     },
 });
 
+ele("style")
+    .attr({
+        innerHTML: `
+.pe-primary-btn .icon {
+    filter: brightness(0) invert(1) !important;
+}
+.pe-sidebar input[type="checkbox"]:checked {
+    background-color: var(--font-color) !important;
+    outline-color: var(--font-color) !important;
+}
+@media (prefers-color-scheme: dark) {
+    .pe-primary-btn .icon {
+        filter: brightness(0) !important;
+    }
+    .pe-sidebar input[type="checkbox"]:checked {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='rgb(15, 17, 23)' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 8 9 19 4 14'%3E%3C/polyline%3E%3C/svg%3E") !important;
+    }
+}`,
+    })
+    .addInto();
+
 const previewStage = view().class("pe-preview-stage");
 const stageTopBar = view("x").class("pe-stage-bar").addInto(previewStage);
 const stageDimText = txt(noI18n("0 × 0 px"))
     .style({ fontFamily: "var(--monospace)", fontWeight: 600 })
     .addInto(stageTopBar);
 const stageModePill = txt("")
-    .class("pun-pill")
+    .class("pe-stage-pill")
     .style({ display: "none" })
     .addInto(stageTopBar);
 
@@ -555,7 +697,7 @@ const els = {
         .on("click", () => resetTransform()),
     transformHint: txt("拖动预览画面四周控制点可进行透视变形").style({
         fontSize: "11px",
-        color: "var(--emphasis-color)",
+        color: "var(--font-color-l)",
         display: "none",
     }),
     magicPen: label([check(""), "开启魔法橡皮"]).class("pe-toggle-pill"),
@@ -1002,10 +1144,9 @@ const controls = frame("sidebar", {
             .style({ gap: "8px", marginTop: "2px" })
             .add([
                 button([icon("save", 15), txt("保存文件", true)])
-                    .class("pun-no-icon-box")
+                    .class("pun-no-icon-box", "pe-save-btn")
                     .style({
                         flex: "1 1 0",
-                        height: "36px",
                         display: "inline-flex",
                         alignItems: "center",
                         justifyContent: "center",
@@ -1027,10 +1168,9 @@ const controls = frame("sidebar", {
                         renderSend("windowClose", []);
                     }),
                 button([icon("copy", 15), txt("复制完成", true)])
-                    .class("pun-no-icon-box", "pun-btn-primary")
+                    .class("pun-no-icon-box", "pe-primary-btn")
                     .style({
                         flex: "1.2 1 0",
-                        height: "36px",
                         display: "inline-flex",
                         alignItems: "center",
                         justifyContent: "center",
@@ -1067,16 +1207,7 @@ function pzSelect() {
         el.clear().add(
             pz.map((i) =>
                 view("x")
-                    .style({
-                        alignItems: "center",
-                        gap: "2px",
-                        backgroundColor: "var(--surface-2)",
-                        border: "1px solid var(--border-subtle)",
-                        borderRadius: "999px",
-                        paddingLeft: "8px",
-                        paddingRight: "2px",
-                        height: "24px",
-                    })
+                    .class("pe-preset-pill")
                     .add(
                         txt(i.name)
                             .style({ fontSize: "11px", cursor: "pointer" })
@@ -1201,7 +1332,12 @@ function gColors() {
                 view().style({ flex: "1.4 1 0", minWidth: 0 }).add(colorEl),
                 view().style({ flex: "0.8 1 0", minWidth: 0 }).add(offsetEl),
                 button(noI18n("×"))
-                    .style({ width: "28px", height: "28px", padding: 0 })
+                    .style({
+                        width: "28px",
+                        height: "28px",
+                        padding: 0,
+                        borderRadius: "999px",
+                    })
                     .on("click", () => {
                         rows.delete(el.el);
                         el.remove();
@@ -2016,6 +2152,9 @@ function updatePreview() {
         } else if (bgImgLoadingUrl !== bgUrl) {
             bgImgLoadingUrl = bgUrl;
             const bgImg = new Image();
+            if (/^https?:\/\//i.test(bgUrl)) {
+                bgImg.crossOrigin = "anonymous";
+            }
             bgImg.onload = () => {
                 if (bgImgLoadingUrl !== bgUrl) return;
                 bgImgLoadingUrl = "";
@@ -2160,97 +2299,105 @@ function updateHandles() {
 }
 
 async function magicPen() {
-    if (!maskOrt) {
-        const modelPath = join(
-            renderSendSync("userDataPath", []),
-            "models",
-            "inpaint",
-            "migan_pipeline_v2.onnx",
-        );
-        if (!existsSync(modelPath)) {
-            alert("未下载魔法橡皮模型，请在设置的“人工智能”页面下载");
-            return;
-        }
-        maskOrt = await getOrt().InferenceSession.create(
-            modelPath,
-            getOrtSessionOptions(store.get("AI.运行后端")),
-        );
-    }
-    if (!photo || !photoSrc) return;
-    const w = photo.naturalWidth;
-    const h = photo.naturalHeight;
-
-    const padX = styleData.autoPadding ? 0 : styleData["padding.x"];
-    const padY = styleData.autoPadding ? 0 : styleData["padding.y"];
-    const layout = getPhotoLayout(w, h, padX, padY);
-    const outW = magicPenPreview.el.width;
-    const outH = magicPenPreview.el.height;
-    const maskImg = new OffscreenCanvas(w, h);
-    const maskCtx = maskImg.getContext("2d")!;
-    maskCtx.clearRect(0, 0, w, h);
-    maskCtx.fillStyle = "#fff";
-    maskCtx.fillRect(0, 0, w, h);
-    maskCtx.lineCap = "round";
-    maskCtx.lineJoin = "round";
-    maskCtx.strokeStyle = "#000";
-
-    let mask: ImageData;
-    if (layout.affineDraw) {
-        maskCtx.setTransform(layout.affineDraw.inverse());
-        for (const x of maskPens.values()) {
-            maskCtx.lineWidth = x.w;
-            maskCtx.moveTo(x.ps[0].x, x.ps[0].y);
-            for (const p of x.ps) {
-                maskCtx.lineTo(p.x, p.y);
+    try {
+        if (!maskOrt) {
+            const modelPath = join(
+                renderSendSync("userDataPath", []),
+                "models",
+                "inpaint",
+                "migan_pipeline_v2.onnx",
+            );
+            if (!existsSync(modelPath)) {
+                alert("未下载魔法橡皮模型，请在设置的“人工智能”页面下载");
+                return;
             }
-            maskCtx.stroke();
+            maskOrt = await getOrt().InferenceSession.create(
+                modelPath,
+                getOrtSessionOptions(store.get("AI.运行后端")),
+            );
         }
-        mask = maskCtx.getImageData(0, 0, w, h);
-    } else {
-        const penCanvas = new OffscreenCanvas(outW, outH);
-        const penCtx = penCanvas.getContext("2d")!;
-        penCtx.fillStyle = "#fff";
-        penCtx.fillRect(0, 0, outW, outH);
-        penCtx.lineCap = "round";
-        penCtx.lineJoin = "round";
-        penCtx.strokeStyle = "#000";
-        for (const x of maskPens.values()) {
-            penCtx.lineWidth = x.w;
-            penCtx.moveTo(x.ps[0].x, x.ps[0].y);
-            for (const p of x.ps) {
-                penCtx.lineTo(p.x, p.y);
-            }
-            penCtx.stroke();
-        }
+        if (!photo || !photoSrc) return;
+        const w = photo.naturalWidth;
+        const h = photo.naturalHeight;
+
+        const padX = styleData.autoPadding ? 0 : styleData["padding.x"];
+        const padY = styleData.autoPadding ? 0 : styleData["padding.y"];
+        const layout = getPhotoLayout(w, h, padX, padY);
+        const outW = magicPenPreview.el.width;
+        const outH = magicPenPreview.el.height;
+        const maskImg = new OffscreenCanvas(w, h);
+        const maskCtx = maskImg.getContext("2d")!;
+        maskCtx.clearRect(0, 0, w, h);
         maskCtx.fillStyle = "#fff";
         maskCtx.fillRect(0, 0, w, h);
-        meshWarp(
-            maskCtx,
-            penCanvas,
-            getQuadHomography(layout.canvasQuad),
-            [w, 0, 0, 0, h, 0, 0, 0],
-            32,
-        );
-        mask = maskCtx.getImageData(0, 0, w, h);
+        maskCtx.lineCap = "round";
+        maskCtx.lineJoin = "round";
+        maskCtx.strokeStyle = "#000";
+
+        let mask: ImageData;
+        if (layout.affineDraw) {
+            maskCtx.setTransform(layout.affineDraw.inverse());
+            for (const x of maskPens.values()) {
+                if (x.ps.length === 0) continue;
+                maskCtx.beginPath();
+                maskCtx.lineWidth = x.w;
+                maskCtx.moveTo(x.ps[0].x, x.ps[0].y);
+                for (const p of x.ps) {
+                    maskCtx.lineTo(p.x, p.y);
+                }
+                maskCtx.stroke();
+            }
+            mask = maskCtx.getImageData(0, 0, w, h);
+        } else {
+            const penCanvas = new OffscreenCanvas(outW, outH);
+            const penCtx = penCanvas.getContext("2d")!;
+            penCtx.fillStyle = "#fff";
+            penCtx.fillRect(0, 0, outW, outH);
+            penCtx.lineCap = "round";
+            penCtx.lineJoin = "round";
+            penCtx.strokeStyle = "#000";
+            for (const x of maskPens.values()) {
+                if (x.ps.length === 0) continue;
+                penCtx.beginPath();
+                penCtx.lineWidth = x.w;
+                penCtx.moveTo(x.ps[0].x, x.ps[0].y);
+                for (const p of x.ps) {
+                    penCtx.lineTo(p.x, p.y);
+                }
+                penCtx.stroke();
+            }
+            maskCtx.fillStyle = "#fff";
+            maskCtx.fillRect(0, 0, w, h);
+            meshWarp(
+                maskCtx,
+                penCanvas,
+                getQuadHomography(layout.canvasQuad),
+                [w, 0, 0, 0, h, 0, 0, 0],
+                32,
+            );
+            mask = maskCtx.getImageData(0, 0, w, h);
+        }
+        const outputData = await removeobj({
+            ort: getOrt(),
+            session: maskOrt,
+            img: photoSrc,
+            mask: mask,
+        });
+        const outputImg = new Image();
+        outputImg.onload = () => {
+            photo = outputImg;
+            updatePreview();
+        };
+        const outputCanvas = ele("canvas").attr({
+            width: w,
+            height: h,
+        });
+        const outputCtx = outputCanvas.el.getContext("2d")!;
+        outputCtx.putImageData(outputData, 0, 0);
+        outputImg.src = outputCanvas.el.toDataURL("image/png", 1);
+    } catch (err) {
+        console.error("魔法橡皮处理失败", err);
     }
-    const outputData = await removeobj({
-        ort: getOrt(),
-        session: maskOrt,
-        img: photoSrc,
-        mask: mask,
-    });
-    const outputImg = new Image();
-    outputImg.onload = () => {
-        photo = outputImg;
-        updatePreview();
-    };
-    const outputCanvas = ele("canvas").attr({
-        width: w,
-        height: h,
-    });
-    const outputCtx = outputCanvas.el.getContext("2d")!;
-    outputCtx.putImageData(outputData, 0, 0);
-    outputImg.src = outputCanvas.el.toDataURL("image/png", 1);
 }
 
 function previewPen(id: string) {
@@ -2258,7 +2405,7 @@ function previewPen(id: string) {
     ctx.clearRect(0, 0, magicPenPreview.el.width, magicPenPreview.el.height);
     if (!id) return;
     const x = maskPens.get(id);
-    if (!x) return;
+    if (!x || x.ps.length === 0) return;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.lineWidth = x.w;
@@ -2376,8 +2523,9 @@ trackPoint(magicPenPreview, {
             ctx.restore();
             return;
         }
-        // @ts-ignore
-        maskPens.get(id).ps.push({ x, y });
+        const pen = maskPens.get(id);
+        if (!pen) return;
+        pen.ps.push({ x, y });
         magicPenPreviewCtx.lineTo(x, y);
         magicPenPreviewCtx.stroke();
     },
@@ -2418,17 +2566,22 @@ trackPoint(magicPenPreview, {
             }
             return;
         }
+        const pen = maskPens.get(id);
+        if (!pen || pen.ps.length === 0) {
+            maskPens.delete(id);
+            return;
+        }
         const items = button(icon("close", 12))
             .class("pun-no-icon-box")
             .on("click", () => {
                 maskPens.delete(id);
                 items.remove();
-                magicPen();
+                void magicPen();
             })
             .on("pointerenter", () => previewPen(id))
             .on("pointerleave", () => previewPen(""));
         els.magicPenList.add(items);
-        magicPen();
+        void magicPen();
     },
 });
 

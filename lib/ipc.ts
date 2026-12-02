@@ -515,6 +515,7 @@ function mainOnReflect<K extends VoidKeys<Message>>(
         const webContents = await callback(data, event);
         if (webContents) {
             for (const wc of webContents) {
+                if (!wc || wc.isDestroyed()) continue;
                 wc.send(name, key, data);
             }
         }

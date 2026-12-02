@@ -140,4 +140,50 @@ describe("reverse image search", () => {
             );
         }
     });
+
+    it("rejects unsafe redirect/result URLs from so360 and baidu", async () => {
+        const soRes = await runReverseImageSearch(
+            { imageDataUrl: samplePngDataUrl, engine: "so360" },
+            {
+                fetchImpl: async () => ({
+                    ok: false,
+                    status: 302,
+                    headers: {
+                        get: (k: string) =>
+                            k.toLowerCase() === "location"
+                                ? "javascript:alert(1)"
+                                : null,
+                    },
+                    text: async () => "",
+                    json: async () => ({}),
+                }),
+            },
+        );
+        expect(soRes.ok).toBe(true);
+        if (soRes.ok) {
+            expect(soRes.mode).toBe("browser_upload");
+            expect(soRes.url).toBe("https://st.so.com/");
+        }
+
+        const baiduRes = await runReverseImageSearch(
+            { imageDataUrl: samplePngDataUrl, engine: "baidu" },
+            {
+                fetchImpl: async () => ({
+                    ok: true,
+                    status: 200,
+                    headers: { get: () => null },
+                    text: async () => "",
+                    json: async () => ({
+                        status: 0,
+                        data: { url: "file:///C:/Windows/win.ini" },
+                    }),
+                }),
+            },
+        );
+        expect(baiduRes.ok).toBe(true);
+        if (baiduRes.ok) {
+            expect(baiduRes.mode).toBe("browser_upload");
+            expect(baiduRes.url).toContain("graph.baidu.com/pcpage/index");
+        }
+    });
 });

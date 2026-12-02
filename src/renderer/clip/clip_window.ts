@@ -2510,25 +2510,34 @@ async function save(getPath: () => string) {
 }
 
 function getClipPhotoSVG() {
-    const svg = document.createElement("div");
+    let svgEl: Element;
     if (typeof fabricCanvas === "undefined") {
-        svg.innerHTML = `<!--?xml version="1.0" encoding="UTF-8" standalone="no" ?-->
-            <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" width="${mainCanvas.width}" height="${mainCanvas.height}" viewBox="0 0 1920 1080" xml:space="preserve">
-            <desc>Created with eSearch</desc>
-            </svg>`;
+        const doc = new DOMParser().parseFromString(
+            `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" xml:space="preserve"><desc>Created with eSearch</desc></svg>`,
+            "image/svg+xml",
+        );
+        svgEl = doc.documentElement;
+        svgEl.setAttribute("width", String(mainCanvas.width));
+        svgEl.setAttribute("height", String(mainCanvas.height));
     } else {
-        svg.innerHTML = fabricCanvas.toSVG();
-        // @ts-ignore
-        svg.querySelector("desc").innerHTML =
-            "Created with eSearch & Fabric.js";
+        const doc = new DOMParser().parseFromString(
+            fabricCanvas.toSVG(),
+            "image/svg+xml",
+        );
+        const desc = doc.querySelector("desc");
+        if (desc) desc.textContent = "Created with eSearch & Fabric.js";
+        svgEl = doc.documentElement;
     }
-    const svgEl = svg.querySelector("svg") as SVGElement;
     svgEl.setAttribute("viewBox", finalRect.join(" "));
-    const image = document.createElementNS(
+    const image = svgEl.ownerDocument.createElementNS(
         "http://www.w3.org/2000/svg",
         "image",
     );
-    image.setAttribute("xlink:href", mainCanvas.toDataURL());
+    image.setAttributeNS(
+        "http://www.w3.org/1999/xlink",
+        "xlink:href",
+        mainCanvas.toDataURL(),
+    );
     svgEl.insertBefore(image, svgEl.firstChild);
     const svgT = new XMLSerializer().serializeToString(svgEl);
     return svgT;
@@ -4713,17 +4722,40 @@ function freeDrawCursor() {
             svgW = 10;
             hW = 5;
         }
-        let svg = "";
+        const svgNS = "http://www.w3.org/2000/svg";
+        const svgEl = document.createElementNS(svgNS, "svg");
+        svgEl.setAttribute("width", String(svgW));
+        svgEl.setAttribute("height", String(svgW));
+        svgEl.setAttribute("xmlns", svgNS);
+
+        const hLine = document.createElementNS(svgNS, "line");
+        hLine.setAttribute("x1", "0");
+        hLine.setAttribute("x2", String(svgW));
+        hLine.setAttribute("y1", String(hW));
+        hLine.setAttribute("y2", String(hW));
+        hLine.setAttribute("stroke", "#000");
+
+        const vLine = document.createElementNS(svgNS, "line");
+        vLine.setAttribute("y1", "0");
+        vLine.setAttribute("y2", String(svgW));
+        vLine.setAttribute("x1", String(hW));
+        vLine.setAttribute("x2", String(hW));
+        vLine.setAttribute("stroke", "#000");
+
+        const circle = document.createElementNS(svgNS, "circle");
+        circle.setAttribute("cx", String(hW));
+        circle.setAttribute("cy", String(hW));
+        circle.setAttribute("r", String(r));
         if (mode === "free") {
-            svg = `<svg width="${svgW}" height="${svgW}" xmlns="http://www.w3.org/2000/svg"><line x1="0" x2="${svgW}" y1="${hW}" y2="${hW}" stroke="#000"/><line y1="0" y2="${svgW}" x1="${hW}" x2="${hW}" stroke="#000"/><circle style="fill:${freeColor};" cx="${hW}" cy="${hW}" r="${r}"/></svg>`;
+            circle.style.fill = freeColor;
         } else {
-            svg = `<svg width="${svgW}" height="${svgW}" xmlns="http://www.w3.org/2000/svg"><line x1="0" x2="${svgW}" y1="${hW}" y2="${hW}" stroke="#000"/><line y1="0" y2="${svgW}" x1="${hW}" x2="${hW}" stroke="#000"/><circle style="stroke-width:1;stroke:#000;fill:none" cx="${hW}" cy="${hW}" r="${r}"/></svg>`;
+            circle.style.strokeWidth = "1";
+            circle.style.stroke = "#000";
+            circle.style.fill = "none";
         }
-        const d = document.createElement("div");
-        d.innerHTML = svg;
-        const s = new XMLSerializer().serializeToString(
-            d.querySelector("svg") as SVGElement,
-        );
+
+        svgEl.append(hLine, vLine, circle);
+        const s = new XMLSerializer().serializeToString(svgEl);
         const cursorUrl = `data:image/svg+xml;base64,${window.btoa(s)}`;
         fabricCanvas.freeDrawingCursor = `url(" ${cursorUrl} ") ${hW} ${hW}, auto`;
     } else {

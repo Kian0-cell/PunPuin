@@ -1,4 +1,4 @@
-import { addClass, button, type ElType, image, pack, view } from "dkh-ui";
+import { addStyle, button, type ElType, image, pack, view } from "dkh-ui";
 import initScreenShots from "../screenShot/screenShot";
 
 function iconEl(src: IconType) {
@@ -12,7 +12,7 @@ import type { IconType } from "../../iconTypes";
 import { writeText } from "../lib/clipboard";
 import { loadTranslator } from "../lib/translate";
 import { defaultOcrId, loadOCR } from "../ocr/ocr";
-import { Class, getImgUrl, initStyle, setTitle } from "../root/root";
+import { getImgUrl, initStyle, setTitle } from "../root/root";
 
 initStyle(store);
 
@@ -60,7 +60,18 @@ async function screenshot(id: number, rect: Rect) {
     return ctx.getImageData(rect.x, rect.y, rect.w, rect.h);
 }
 
+const MAX_CACHE_SIZE = 500;
 const tCache: Map<string, string> = new Map();
+
+function setCache(key: string, value: string) {
+    if (tCache.has(key)) {
+        tCache.delete(key);
+    } else if (tCache.size >= MAX_CACHE_SIZE) {
+        const oldest = tCache.keys().next().value;
+        if (oldest !== undefined) tCache.delete(oldest);
+    }
+    tCache.set(key, value);
+}
 
 async function translate(text: { text: string; el: ElType<HTMLDivElement> }[]) {
     const toTran: typeof text = [];
@@ -73,11 +84,14 @@ async function translate(text: { text: string; el: ElType<HTMLDivElement> }[]) {
         }
     }
 
+    if (toTran.length === 0) return;
+
     const tt = await translateE(toTran.map((i) => i.text));
-    for (let i = 0; i < tt.length; i++) {
+    const len = Math.min(tt.length, toTran.length);
+    for (let i = 0; i < len; i++) {
         const tran = tt[i];
-        const text = toTran[i].text;
-        tCache.set(text, tran);
+        const srcText = toTran[i].text;
+        setCache(srcText, tran);
         toTran[i].el.el.innerText = tran;
     }
 }
@@ -89,40 +103,53 @@ const sl = () =>
         }, 100);
     });
 
+let inFlight = false;
+
 async function run() {
-    if (!OCR) return;
-    const data = await screenshot(screenId, rect);
-    if (!data) return;
-    document.body.style.opacity = "1";
+    if (!OCR || inFlight) return;
+    inFlight = true;
+    try {
+        const data = await screenshot(screenId, rect);
+        if (!data) return;
+        document.body.style.opacity = "1";
 
-    const ocrData = await OCR.ocr(data);
+        const ocrData = await OCR.ocr(data);
 
-    textEl.clear();
-    const textL: { text: string; el: ElType<HTMLDivElement> }[] = [];
-    for (const _i of ocrData.columns.flatMap((c) => c.parragraphs)) {
-        const lineHeight = _i.src
-            .map((i) => i.box[3][1] - i.box[0][1])
-            .reduce((a, b) => (a + b) / 2);
-        const i = _i.parse;
-        const text = i.text;
-        const x0 = i.box[0][0];
-        const y0 = i.box[0][1];
-        const x1 = i.box[2][0];
-        const y1 = i.box[2][1];
-        const item = view().style({
-            position: "absolute",
-            left: `${x0}px`,
-            top: `${y0}px`,
-            width: `${x1 - x0}px`,
-            height: `${y1 - y0}px`,
-            lineHeight: `${lineHeight}px`,
-            fontSize: `${lineHeight}px`,
-            color: textColor,
-        });
-        textEl.add(item);
-        textL.push({ el: item, text });
+        textEl.clear();
+        const textL: { text: string; el: ElType<HTMLDivElement> }[] = [];
+        for (const _i of ocrData.columns.flatMap((c) => c.parragraphs)) {
+            if (_i.src.length === 0) continue;
+            const lineHeight = _i.src
+                .map((i) => i.box[3][1] - i.box[0][1])
+                .reduce((a, b) => (a + b) / 2);
+            const i = _i.parse;
+            const text = i.text;
+            const x0 = i.box[0][0];
+            const y0 = i.box[0][1];
+            const x1 = i.box[2][0];
+            const y1 = i.box[2][1];
+            const item = view()
+                .class("translator-text-item")
+                .style({
+                    position: "absolute",
+                    left: `${x0}px`,
+                    top: `${y0}px`,
+                    width: `${x1 - x0}px`,
+                    height: `${y1 - y0}px`,
+                    lineHeight: `${lineHeight}px`,
+                    fontSize: `${lineHeight}px`,
+                    color: textColor,
+                    background: bgColor,
+                });
+            textEl.add(item);
+            textL.push({ el: item, text });
+        }
+        await translate(textL);
+    } catch (err) {
+        console.error("屏幕翻译执行失败", err);
+    } finally {
+        inFlight = false;
     }
-    translate(textL);
 }
 
 let refreshTimer: null | ReturnType<typeof setTimeout> = null;
@@ -150,26 +177,70 @@ const playEl = button(playIcon).on("click", () => {
 
 const runEl = button(iconEl("ocr")).on("click", async () => {
     mainEl.el.style.opacity = "0";
-    await sl();
-    await sl();
-    await run();
-    mainEl.el.style.opacity = "1";
+    try {
+        await sl();
+        await sl();
+        await run();
+    } finally {
+        mainEl.el.style.opacity = "1";
+    }
+});
+
+addStyle({
+    ".translator-tools": {
+        position: "absolute",
+        top: "8px",
+        right: "8px",
+        zIndex: 10,
+        display: "flex",
+        alignItems: "center",
+        padding: "4px",
+        gap: "3px",
+        borderRadius: "999px",
+        background: "var(--surface-glass)",
+        backdropFilter: "blur(22px) saturate(185%)",
+        border: "1px solid var(--glass-border)",
+        boxShadow: "var(--shadow), inset 0 1px 0 var(--glass-highlight)",
+    },
+    ".translator-tools > *": {
+        // @ts-ignore
+        "-webkit-app-region": "no-drag",
+    },
+    ".translator-tools button": {
+        width: "26px !important",
+        height: "26px !important",
+        padding: "0 !important",
+        borderRadius: "999px !important",
+        border: "none !important",
+        outline: "none !important",
+        background: "transparent !important",
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        transition:
+            "background-color 0.16s ease, transform 0.2s var(--ease-spring)",
+    },
+    ".translator-tools button:hover": {
+        backgroundColor: "var(--bar-hover-color) !important",
+        transform: "scale(1.06)",
+    },
+    ".translator-tools button:active": {
+        transform: "scale(0.92)",
+    },
+    ".translator-tools button:focus-visible": {
+        outline: "none !important",
+        boxShadow:
+            "0 0 0 2px color-mix(in srgb, var(--font-color) 24%, transparent) !important",
+    },
+    ".translator-text-item": {
+        borderRadius: "6px",
+        padding: "0 4px",
+        backdropFilter: "blur(6px)",
+    },
 });
 
 const toolsEl = view("x")
-    .style({ position: "absolute", right: 0, top: 0 })
-    .class(
-        addClass(
-            {},
-            {
-                "&>*": {
-                    // @ts-ignore
-                    "-webkit-app-region": "no-drag",
-                },
-            },
-        ),
-    )
-    .class(Class.smallSize, Class.screenBar)
+    .class("translator-tools")
     .add([
         playEl,
         runEl,
@@ -201,6 +272,8 @@ const textEl = view().style({
     width: "100vw",
     height: "100vh",
     background: bgColor,
+    backdropFilter: "blur(6px)",
+    borderRadius: "10px",
     color: textColor,
 });
 mainEl.add([textEl]);

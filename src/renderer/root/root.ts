@@ -36,7 +36,8 @@ function initStyle(
     setCSSVar("--d-icon-color", theme.dark.iconColor);
 
     function checkIconColor(c: string) {
-        return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='${c}' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><polyline points='20 8 9 19 4 14'></polyline></svg>`)}")`;
+        const safeColor = String(c ?? "").replace(/['"<>]/g, "");
+        return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='${safeColor}' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><polyline points='20 8 9 19 4 14'></polyline></svg>`)}")`;
     }
 
     setCSSVar("--check-icon", checkIconColor(theme.light.fontInEmphasis));
@@ -125,8 +126,8 @@ function initStyle(
     }
 
     window.addEventListener("pointerover", (e) => {
-        const el = e.target as HTMLElement;
-        const tEl = el.closest<HTMLElement>("[data-title]");
+        if (!(e.target instanceof Element)) return;
+        const tEl = e.target.closest<HTMLElement>("[data-title]");
         if (!tEl) {
             hideTip();
             return;
@@ -319,17 +320,21 @@ function initEmbeddedMonoFont() {
             .map((dir) => path.join(dir, file))
             .find((p) => fs.existsSync(p));
         if (!fontPath) continue;
-        const data = fs.readFileSync(fontPath);
-        document.fonts.add(
-            new FontFace(
-                embeddedMonoFont,
-                data.buffer.slice(
-                    data.byteOffset,
-                    data.byteOffset + data.byteLength,
-                ) as ArrayBuffer,
-                { weight },
-            ),
-        );
+        try {
+            const data = fs.readFileSync(fontPath);
+            document.fonts.add(
+                new FontFace(
+                    embeddedMonoFont,
+                    data.buffer.slice(
+                        data.byteOffset,
+                        data.byteOffset + data.byteLength,
+                    ) as ArrayBuffer,
+                    { weight },
+                ),
+            );
+        } catch (err) {
+            console.error(`Failed to load embedded font ${fontPath}:`, err);
+        }
     }
 }
 

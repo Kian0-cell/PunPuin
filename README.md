@@ -6,7 +6,7 @@
 
 **跨平台一体化截图工具 · Liquid Glass 液态玻璃界面 · 显卡加速离线 OCR · 无框原地翻译 · 多引擎以图搜图 · 贴图 · 录屏**
 
-[![Version](https://img.shields.io/badge/version-v0.2.6%20正式版-2563EB?style=flat-square)](https://github.com/Kian0-cell/PunPuin/releases/latest)
+[![Version](https://img.shields.io/badge/version-v0.2.7%20正式版-2563EB?style=flat-square)](https://github.com/Kian0-cell/PunPuin/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20macOS%20(Apple%20Silicon%20%26%20Intel)-0EA5E9?style=flat-square)](https://github.com/Kian0-cell/PunPuin/releases/latest)
 [![Packages](https://img.shields.io/badge/GitHub%20Packages-ghcr.io%2Fkian0--cell%2Fpunpuin-8B5CF6?style=flat-square)](https://github.com/Kian0-cell/PunPuin/pkgs/container/punpuin)
 [![License](https://img.shields.io/badge/license-GPL--3.0-10B981?style=flat-square)](LICENSE)
@@ -19,7 +19,7 @@
 
 ---
 
-## 核心亮点（v0.2.6 正式版）
+## 核心亮点（v0.2.7 正式版）
 
 ### 1. 全覆盖 Apple Liquid Glass 液态玻璃控制中心（Windows & macOS 双端适配）
 - **真·桌面实时透射 + 全控件覆盖**：Windows 11 原生接入 DWM `Acrylic / Mica`，macOS 原生接入 `under-window / sidebar` 与交通灯拖拽区；全部 16 个设置页、`<dialog>` 弹窗、取色器浮窗、右键菜单、Tooltip / Toast 与原生表单控件 100% 统一为纯无色高对比液态玻璃。
@@ -70,9 +70,9 @@
 
 | 系统与芯片 | 推荐下载文件 | 说明 |
 | :--- | :--- | :--- |
-| **Windows 10 / 11 (x64)** | `PunPun-v0.2.6-win-x64.exe` | 免安装单文件便携版（首次运行建立本地缓存，后续秒开） |
-| **macOS Apple Silicon (M1~M5)** | `PunPun-0.2.6-darwin-arm64.dmg` | Apple 芯片原生安装包（亦提供 `.zip` 免安装压缩包） |
-| **macOS Intel (x64)** | `PunPun-0.2.6-darwin-x64.dmg` | Intel 芯片 Mac 安装包 |
+| **Windows 10 / 11 (x64)** | `PunPun-v0.2.7-win-x64.exe` | 免安装单文件便携版（首次运行建立本地缓存，后续秒开） |
+| **macOS Apple Silicon (M1~M5)** | `PunPun-0.2.7-darwin-arm64.dmg` | Apple 芯片原生安装包（亦提供 `.zip` 免安装压缩包） |
+| **macOS Intel (x64)** | `PunPun-0.2.7-darwin-x64.dmg` | Intel 芯片 Mac 安装包 |
 
 ### macOS 首次运行提示
 1. 因未接入 Apple 付费开发者公证，首次打开如提示“无法验证开发者”或“已损坏”，可在「系统设置 → 隐私与安全性」点击「仍要打开」，或在终端执行一次：

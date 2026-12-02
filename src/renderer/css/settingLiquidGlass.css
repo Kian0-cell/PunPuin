@@ -70,7 +70,7 @@
 
 @media (prefers-color-scheme: dark) {
     :root[data-lg-mode="clear"] {
-        --lg-window-veil: rgba(0, 0, 0, 0.12);
+        --lg-window-veil: rgba(0, 0, 0, 0.22);
         --lg-glass-rail: rgba(255, 255, 255, 0.038);
         --lg-glass-card: rgba(255, 255, 255, 0.042);
         --lg-glass-tile: rgba(255, 255, 255, 0.055);
@@ -128,7 +128,7 @@ body.lg-window-root {
     --font-color-ll: rgba(10, 10, 12, 0.6);
     color: var(--font-color);
     background: var(--lg-window-veil) !important;
-    text-shadow: 0 1px 2px rgba(255, 255, 255, 0.55);
+    text-shadow: var(--lg-text-shadow);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -137,7 +137,6 @@ body.lg-window-root {
         --font-color-l: rgba(255, 255, 255, 0.84);
         --font-color-ll: rgba(255, 255, 255, 0.68);
         color: var(--font-color);
-        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.48);
     }
 }
 
@@ -162,10 +161,12 @@ body.lg-window-root .lg-sidebar > .nav-wrap:not(:has(input:checked)) {
 
 body.lg-window-root h1 {
     color: var(--font-color);
+    letter-spacing: -0.025em;
 }
 
 body.lg-window-root h2 {
     color: var(--font-color-l);
+    letter-spacing: -0.015em;
 }
 
 body.lg-window-root a {
@@ -296,7 +297,7 @@ body.lg-window-root a.lg-chip:hover {
     position: sticky !important;
     top: 0;
     z-index: 20;
-    padding: 12px 146px 10px 24px !important;
+    padding: 6px 146px 8px 20px !important;
     background: transparent !important;
     backdrop-filter: none !important;
     border-bottom: none !important;
@@ -349,6 +350,8 @@ body.lg-window-root a.lg-chip:hover {
 }
 
 .lg-search-capsule {
+    height: 36px !important;
+    padding-inline: 38px 66px !important;
     background: var(--lg-glass-pill) !important;
     backdrop-filter: var(--lg-blur) !important;
     border: 1px solid var(--lg-hairline) !important;
@@ -362,6 +365,10 @@ body.lg-window-root a.lg-chip:hover {
         box-shadow 0.22s var(--ease-out-expo),
         border-color 0.22s var(--ease-out-expo),
         background-color 0.22s ease !important;
+}
+
+.lg-search-capsule.has-value {
+    padding-inline: 38px 146px !important;
 }
 
 .lg-search-capsule:focus {
@@ -378,6 +385,7 @@ body.lg-window-root a.lg-chip:hover {
     position: relative;
     display: inline-flex;
     align-items: center;
+    height: 36px;
     gap: 2px;
     padding: 3px;
     border-radius: 999px;
@@ -386,7 +394,8 @@ body.lg-window-root a.lg-chip:hover {
     border: 1px solid var(--lg-hairline);
     box-shadow:
         var(--lg-shadow-soft),
-        inset 0 1px 0 var(--lg-rim-top);
+        inset 0 1px 0 var(--lg-rim-top),
+        inset 0 -1px 0 var(--lg-rim-bottom);
     flex-shrink: 0;
     isolation: isolate;
 }
@@ -419,7 +428,7 @@ body.lg-window-root a.lg-chip:hover {
 .lg-mode-btn {
     position: relative;
     z-index: 1;
-    height: 30px !important;
+    height: 28px !important;
     padding: 0 12px !important;
     border-radius: 999px !important;
     border: none !important;
@@ -481,7 +490,7 @@ body.lg-window-root a.lg-chip:hover {
     backdrop-filter: blur(22px) saturate(185%) !important;
     border: 1px solid var(--lg-hairline) !important;
     outline: none !important;
-    border-radius: 22px !important;
+    border-radius: 18px !important;
     box-shadow:
         0 6px 18px rgba(0, 0, 0, 0.09),
         inset 0 1px 0 var(--lg-rim-top),
@@ -535,7 +544,7 @@ body.lg-window-root a.lg-chip:hover {
     flex-shrink: 0 !important;
     height: auto !important;
     min-height: fit-content !important;
-    border-radius: 22px !important;
+    border-radius: 18px !important;
     background: var(--lg-glass-tile) !important;
     border: 1px solid var(--lg-hairline) !important;
     box-shadow:
@@ -556,7 +565,8 @@ body.lg-window-root a.lg-chip:hover {
     color: var(--lg-active-text) !important;
     box-shadow:
         0 3px 10px rgba(0, 0, 0, 0.1),
-        inset 0 1px 0 var(--lg-rim-top) !important;
+        inset 0 1px 0 var(--lg-rim-top),
+        inset 0 -1px 0 var(--lg-rim-bottom) !important;
 }
 
 .lg-chip:hover {
@@ -575,7 +585,8 @@ body.lg-window-root dialog {
     padding: 20px 22px;
     box-shadow:
         var(--lg-shadow),
-        inset 0 1px 0 var(--lg-rim-top) !important;
+        inset 0 1px 0 var(--lg-rim-top),
+        inset 0 -1px 0 var(--lg-rim-bottom) !important;
 }
 
 body.lg-window-root dialog::backdrop {
@@ -693,7 +704,7 @@ body.lg-window-root [popover].bar > div > div:hover {
 body.lg-window-root
     :not(.group):not(.bar)
     > :where(
-        button:not(.lg-tile),
+        button:not(.lg-tile):not(.lg-preset-card):not(.lg-cmd-item),
         input:not([type="checkbox"]):not([type="radio"]):not(
             [type="color"]
         ):not([type="range"]):not([type="file"]),
@@ -713,7 +724,7 @@ body.lg-window-root
 body.lg-window-root
     :not(.group):not(.bar)
     > :where(
-        button:not(.lg-tile),
+        button:not(.lg-tile):not(.lg-preset-card):not(.lg-cmd-item),
         select,
         .b-like,
         :not(.pun-no-icon-box):not(.pun-icon-wrap):not(.q-icon):not(
@@ -1251,6 +1262,7 @@ body.lg-window-root .group > input:focus-visible {
 /* 左侧“立即截图”胶囊主按钮 */
 body.lg-window-root .pun-btn-primary {
     border-radius: 999px !important;
+    text-shadow: none !important;
 }
 
 /* 禁用设置页悬停光辉圆圈 */
@@ -1511,7 +1523,7 @@ body.lg-window-root.is-mac .lg-sidebar::before {
 }
 
 body.lg-window-root.is-mac .lg-topbar {
-    padding: 12px 24px 10px 24px !important;
+    padding: 6px 20px 8px 20px !important;
 }
 
 /* Liquid Glass Lab 动态属性（光泽、动效与边缘高光强度） */
@@ -1576,7 +1588,7 @@ body.lg-window-root .lg-preset-card {
     display: flex;
     flex-direction: column;
     gap: 5px;
-    border-radius: 20px !important;
+    border-radius: 18px !important;
     background: var(--lg-glass-tile) !important;
     backdrop-filter: var(--lg-blur-sm) !important;
     border: 1px solid var(--lg-hairline) !important;
@@ -1629,11 +1641,11 @@ body.lg-window-root .lg-preset-card.active {
 
 .lg-lab-preview {
     position: relative;
-    border-radius: 20px;
+    border-radius: 18px;
     padding: 18px;
     min-height: 112px;
     overflow: hidden;
-    border: 1px solid var(--lg-rim-side);
+    border: 1px solid var(--lg-hairline);
     background: rgba(255, 255, 255, 0.16);
     display: flex;
     align-items: center;
@@ -1711,10 +1723,10 @@ body.lg-window-root .lg-preset-card.active {
 
 .lg-lab-preview-glass {
     padding: 12px 18px;
-    border-radius: 24px;
+    border-radius: 14px;
     background: var(--lg-glass-pill);
     backdrop-filter: var(--lg-blur);
-    border: 1px solid var(--lg-rim-side);
+    border: 1px solid var(--lg-hairline);
     box-shadow:
         var(--lg-shadow-soft),
         inset 0 1.5px 0 var(--lg-rim-top),
@@ -1821,10 +1833,11 @@ body.lg-window-root .lg-preset-card.active {
     border-radius: 26px !important;
     background: var(--lg-glass-dialog) !important;
     backdrop-filter: var(--lg-blur) !important;
-    border: 1px solid var(--lg-rim-top) !important;
+    border: 1px solid var(--lg-hairline) !important;
     box-shadow:
         var(--lg-shadow),
-        inset 0 1px 0 var(--lg-rim-top) !important;
+        inset 0 1px 0 var(--lg-rim-top),
+        inset 0 -1px 0 var(--lg-rim-bottom) !important;
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -1836,7 +1849,7 @@ body.lg-window-root .lg-preset-card.active {
     align-items: center;
     gap: 10px;
     padding: 4px 16px;
-    border-bottom: 1px solid var(--lg-rim-side);
+    border-bottom: 1px solid var(--lg-hairline);
 }
 
 body.lg-window-root .lg-cmd-input {
@@ -1878,7 +1891,7 @@ body.lg-window-root .lg-cmd-item {
     justify-content: space-between;
     gap: 10px;
     padding: 9px 13px !important;
-    border-radius: 999px !important;
+    border-radius: 16px !important;
     border: none !important;
     outline: none !important;
     background: transparent !important;
@@ -1904,7 +1917,7 @@ body.lg-window-root .lg-cmd-item:active {
 
 .lg-cmd-footer {
     padding: 8px 16px;
-    border-top: 1px solid var(--lg-rim-side);
+    border-top: 1px solid var(--lg-hairline);
     font-size: 11.5px;
     color: var(--font-color-ll);
     display: flex;
@@ -1929,7 +1942,8 @@ body.lg-window-root .lg-topbar-cmd-btn {
     border-radius: 999px !important;
     box-shadow:
         var(--lg-shadow-soft),
-        inset 0 1px 0 var(--lg-rim-top) !important;
+        inset 0 1px 0 var(--lg-rim-top),
+        inset 0 -1px 0 var(--lg-rim-bottom) !important;
     cursor: pointer;
     transition:
         background-color 0.18s ease,
@@ -1956,15 +1970,33 @@ body.lg-window-root .lg-topbar-cmd-btn:active {
     gap: 12px;
 }
 
-body.lg-window-root .lg-key-stage {
+@keyframes lgKeyListeningPulse {
+    0%,
+    100% {
+        border-color: var(--lg-focus-ring);
+        box-shadow:
+            0 0 0 3px var(--lg-focus-glow),
+            var(--lg-shadow-soft),
+            inset 0 1px 0 var(--lg-rim-top);
+    }
+    50% {
+        border-color: var(--lg-rim-top);
+        box-shadow:
+            0 0 0 6px var(--lg-focus-glow),
+            var(--lg-shadow),
+            inset 0 1px 0 var(--lg-rim-top);
+    }
+}
+
+body.lg-window-root .lg-key-tester > button.lg-key-stage {
     min-height: 76px;
     padding: 14px 16px !important;
     border-radius: 18px !important;
-    border: 1px dashed var(--lg-rim-side) !important;
+    border: 1px dashed var(--lg-hairline);
     outline: none !important;
     background: var(--lg-glass-tile) !important;
     backdrop-filter: var(--lg-blur-sm);
-    box-shadow: inset 0 1px 0 var(--lg-rim-top) !important;
+    box-shadow: inset 0 1px 0 var(--lg-rim-top);
     color: var(--font-color-l);
     display: flex;
     align-items: center;
@@ -1978,19 +2010,20 @@ body.lg-window-root .lg-key-stage {
         box-shadow 0.2s ease;
 }
 
-body.lg-window-root .lg-key-stage:hover {
+body.lg-window-root .lg-key-tester > button.lg-key-stage:hover {
     background: var(--lg-glass-hover) !important;
-    border-color: var(--lg-rim-top) !important;
+    border-color: var(--lg-rim-top);
 }
 
-body.lg-window-root .lg-key-stage.listening {
-    border-style: solid !important;
-    border-color: var(--lg-rim-top) !important;
+body.lg-window-root .lg-key-tester > button.lg-key-stage.listening {
+    border-style: solid;
+    border-color: var(--lg-focus-ring);
     background: var(--lg-glass-hover) !important;
     box-shadow:
         0 0 0 4px var(--lg-focus-glow),
         var(--lg-shadow-soft),
-        inset 0 1px 0 var(--lg-rim-top) !important;
+        inset 0 1px 0 var(--lg-rim-top);
+    animation: lgKeyListeningPulse 1.8s ease-in-out infinite;
 }
 
 .lg-key-combo {
@@ -2043,4 +2076,60 @@ body.lg-window-root .lg-key-combo kbd {
 .lg-key-status.clean {
     border-color: rgba(16, 185, 129, 0.52) !important;
     background: rgba(16, 185, 129, 0.14) !important;
+}
+
+/* 响应式窄窗自适应：确保 minWidth 780px 顶栏胶囊与搜索框永不溢出挤压 */
+@media (max-width: 980px) {
+    .lg-sidebar {
+        width: 220px !important;
+    }
+
+    .lg-topbar {
+        gap: 7px;
+        padding: 6px 146px 8px 14px !important;
+    }
+
+    body.lg-window-root.is-mac .lg-topbar {
+        padding: 6px 14px 8px 14px !important;
+    }
+
+    .lg-mode-btn {
+        padding: 0 9px !important;
+    }
+
+    body.lg-window-root .lg-topbar-cmd-btn kbd {
+        display: none !important;
+    }
+}
+
+@media (max-width: 860px) {
+    body.lg-window-root .lg-topbar-cmd-btn {
+        width: 36px !important;
+        padding: 0 !important;
+        justify-content: center !important;
+    }
+
+    body.lg-window-root .lg-topbar-cmd-btn .lg-cmd-label {
+        display: none !important;
+    }
+
+    .lg-search-wrap > .lg-search-kbd {
+        display: none !important;
+    }
+
+    .lg-search-capsule {
+        padding-inline: 38px 14px !important;
+    }
+
+    .lg-search-capsule.has-value {
+        padding-inline: 38px 92px !important;
+    }
+
+    .lg-search-wrap > .lg-search-clear {
+        right: 8px !important;
+    }
+
+    .lg-search-wrap > .lg-search-count {
+        right: 36px !important;
+    }
 }

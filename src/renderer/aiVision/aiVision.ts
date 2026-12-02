@@ -12,13 +12,13 @@ import {
     view,
 } from "dkh-ui";
 import { Remarkable } from "remarkable";
+import { renderSend } from "../../../lib/ipc";
 import store from "../../../lib/store/renderStore";
 import { t } from "../../../lib/translate/translate";
 import type { IconType } from "../../iconTypes";
 import { type aiData, runAI } from "../lib/ai";
 import { writeText } from "../lib/clipboard";
 import {
-    attachSpotlight,
     Class,
     cssColor,
     cssVar,
@@ -32,6 +32,10 @@ initStyle(store);
 document.title = t("AI 视觉");
 
 const md = new Remarkable({ breaks: true });
+(
+    md.inline as typeof md.inline & { validateLink: (url: string) => boolean }
+).validateLink = (url: string) => /^https?:\/\//i.test(url.trim());
+md.renderer.rules.image = () => "";
 
 const content: Map<string, aiData> = new Map();
 
@@ -61,7 +65,7 @@ const inputEl = textarea()
 const fileInputEl = input("file").attr({ accept: "image/*" });
 const selectModelEl = select(
     model.map((x) => ({ value: x.name, label: x.name })),
-);
+).class("ai-model-select");
 const promptsEl = view("x", "wrap")
     .style({ gap: "6px" })
     .add(
@@ -89,7 +93,7 @@ const promptsEl = view("x", "wrap")
 // todo 自定义
 
 const sendBtn = button(t("发送"))
-    .class("pun-btn-primary", "ai-send-btn")
+    .class("ai-send-btn")
     .on("click", () => {
         if (!inputEl.gv.trim() && !content.get(currentId)?.content.img) return;
         runAIX();
@@ -97,6 +101,7 @@ const sendBtn = button(t("发送"))
     });
 
 const clearChatBtn = iconEl("reload")
+    .class("ai-icon-capsule")
     .attr({ title: t("清空对话") })
     .on("click", () => {
         content.clear();
@@ -109,6 +114,7 @@ const clearChatBtn = iconEl("reload")
     });
 
 const stopEl = iconEl("close")
+    .class("ai-icon-capsule")
     .attr({ title: "停止生成" })
     .bindSet((show: boolean, el) => {
         const El = pack(el);
@@ -123,14 +129,8 @@ const stopEl = iconEl("close")
 let currentId = uuid();
 
 const emptyGuideEl = view("y")
-    .class("pun-card")
+    .class("ai-empty-guide")
     .style({
-        padding: "16px 18px",
-        gap: "6px",
-        alignItems: "center",
-        textAlign: "center",
-        margin: "auto",
-        maxWidth: "420px",
         display: model.length === 0 ? "flex" : "none",
     })
     .add([
@@ -151,6 +151,20 @@ const showList = view("y")
     })
     .add(emptyGuideEl);
 
+showList.on("click", (e) => {
+    const target = e.target;
+    if (!(target instanceof Element)) return;
+    const anchor = target.closest<HTMLAnchorElement>("a[href]");
+    if (!anchor) return;
+    e.preventDefault();
+    try {
+        const u = new URL(anchor.href);
+        if (u.protocol === "http:" || u.protocol === "https:") {
+            renderSend("openUrl", [u.toString()]);
+        }
+    } catch {}
+});
+
 function uuid() {
     return crypto.randomUUID().slice(0, 8);
 }
@@ -166,7 +180,7 @@ function newChatItem(id: string) {
     }
     const copyMsgBtn = iconEl("copy").attr({ title: "复制内容" });
     const toolBar = frame("tool", {
-        _: view("x").class(Class.smallSize).class(Class.transition),
+        _: view("x").class(Class.smallSize, Class.transition, "ai-msg-toolbar"),
         copy: copyMsgBtn,
         reflash: iconEl("reload").attr({ title: "重新生成" }),
         edit: iconEl("super_edit").attr({ title: "编辑" }),
@@ -220,7 +234,7 @@ function newChatItem(id: string) {
             image(c.content.img, "").style({
                 "max-width": "300px",
                 "max-height": "300px",
-                borderRadius: "8px",
+                borderRadius: "14px",
                 marginBottom: c.content.text ? "8px" : "0",
             }),
         );
@@ -279,6 +293,16 @@ async function runAIX(targetId?: string, force = false) {
         pickLastItem();
         if (end) stopEl.sv(false);
     });
+
+    try {
+        await a.text;
+    } catch (err) {
+        console.error(err);
+        const msg = err instanceof Error ? err.message : String(err);
+        showToast(msg, "error", 3000);
+    } finally {
+        stopEl.sv(false);
+    }
 }
 
 function pickLastItem() {
@@ -381,10 +405,13 @@ addStyle({
     ".ai-shell": {
         height: "100vh",
         position: "relative",
+        transition: "background-color 0.18s ease",
     },
     ".ai-shell.drag-over": {
-        outline: "2px dashed var(--emphasis-color)",
-        "outline-offset": "-6px",
+        outline:
+            "2px dashed color-mix(in srgb, var(--font-color) 36%, transparent)",
+        "outline-offset": "-8px",
+        backgroundColor: "color-mix(in srgb, var(--font-color) 4%, var(--bg))",
     },
     ".ai-header": {
         display: "flex",
@@ -392,36 +419,157 @@ addStyle({
         "justify-content": "space-between",
         gap: "10px",
         padding: "10px 14px",
-        "border-bottom": "1px solid var(--border-subtle)",
+        "border-bottom": "1px solid var(--glass-border)",
         background: "var(--surface-glass)",
-        "backdrop-filter": "blur(18px) saturate(170%)",
+        "backdrop-filter": "blur(22px) saturate(185%)",
+        "box-shadow": "inset 0 -1px 0 var(--border-subtle)",
         "flex-shrink": 0,
     },
-    ".ai-prompt-chip": {
+    ".ai-hint-pill": {
+        display: "inline-flex",
+        alignItems: "center",
+        padding: "3px 10px",
+        borderRadius: "999px",
+        fontSize: "11.5px",
+        fontWeight: 500,
+        lineHeight: "1.35",
+        backgroundColor:
+            "color-mix(in srgb, var(--font-color) 7%, transparent)",
+        color: "var(--font-color-l)",
+        border: "1px solid var(--border-subtle)",
+        whiteSpace: "nowrap",
+    },
+    ".ai-model-select": {
         height: "28px !important",
-        "padding-inline": "10px !important",
+        "border-radius": "999px !important",
+        "padding-inline": "11px 14px !important",
+        "font-size": "12px !important",
+        "font-weight": "500 !important",
+        "background-color":
+            "color-mix(in srgb, var(--font-color) 6%, transparent) !important",
+        outline: "1px solid var(--border-subtle) !important",
+        "box-shadow": "inset 0 1px 0 var(--glass-highlight)",
+    },
+    ".ai-model-select:hover": {
+        "background-color":
+            "color-mix(in srgb, var(--font-color) 11%, transparent) !important",
+        "outline-color":
+            "color-mix(in srgb, var(--font-color) 20%, transparent) !important",
+    },
+    ".ai-model-select:focus-visible": {
+        "outline-color":
+            "color-mix(in srgb, var(--font-color) 32%, transparent) !important",
+        "box-shadow":
+            "0 0 0 3px color-mix(in srgb, var(--font-color) 10%, transparent) !important",
+    },
+    ".ai-icon-capsule": {
+        width: "28px !important",
+        height: "28px !important",
+        padding: "0 !important",
+        "border-radius": "999px !important",
+        "background-color":
+            "color-mix(in srgb, var(--font-color) 6%, transparent) !important",
+        outline: "1px solid var(--border-subtle) !important",
+        "box-shadow": "inset 0 1px 0 var(--glass-highlight)",
+        transition:
+            "background-color 0.16s ease, outline-color 0.16s ease, transform 0.2s var(--ease-spring)",
+    },
+    ".ai-icon-capsule:hover": {
+        "background-color":
+            "color-mix(in srgb, var(--font-color) 12%, transparent) !important",
+        "outline-color":
+            "color-mix(in srgb, var(--font-color) 20%, transparent) !important",
+    },
+    ".ai-icon-capsule:focus-visible": {
+        "outline-color":
+            "color-mix(in srgb, var(--font-color) 32%, transparent) !important",
+        "box-shadow":
+            "0 0 0 3px color-mix(in srgb, var(--font-color) 10%, transparent) !important",
+    },
+    ".ai-upload-btn": {
+        display: "inline-flex !important",
+        alignItems: "center",
+        height: "28px !important",
+        "padding-inline": "12px !important",
         "border-radius": "999px !important",
         "font-size": "12px !important",
         "font-weight": "500 !important",
-        "background-color": "var(--surface-2) !important",
+        "background-color":
+            "color-mix(in srgb, var(--font-color) 6%, transparent) !important",
+        outline: "1px solid var(--border-subtle) !important",
+        "box-shadow": "inset 0 1px 0 var(--glass-highlight)",
+        cursor: "pointer",
+        transition:
+            "background-color 0.16s ease, outline-color 0.16s ease, transform 0.2s var(--ease-spring)",
+    },
+    ".ai-upload-btn:hover": {
+        "background-color":
+            "color-mix(in srgb, var(--font-color) 12%, transparent) !important",
+        "outline-color":
+            "color-mix(in srgb, var(--font-color) 20%, transparent) !important",
+    },
+    ".ai-prompt-chip": {
+        height: "28px !important",
+        "padding-inline": "11px !important",
+        "border-radius": "999px !important",
+        "font-size": "12px !important",
+        "font-weight": "500 !important",
+        "background-color":
+            "color-mix(in srgb, var(--font-color) 6%, transparent) !important",
+        outline: "1px solid var(--border-subtle) !important",
+        color: "var(--font-color-l) !important",
+        transition:
+            "background-color 0.16s ease, color 0.16s ease, outline-color 0.16s ease, transform 0.2s var(--ease-spring)",
     },
     ".ai-prompt-chip:hover": {
-        "background-color": "var(--accent-soft) !important",
-        color: "var(--emphasis-color) !important",
+        "background-color":
+            "color-mix(in srgb, var(--font-color) 12%, transparent) !important",
+        "outline-color":
+            "color-mix(in srgb, var(--font-color) 20%, transparent) !important",
+        color: "var(--font-color) !important",
+    },
+    ".ai-prompt-chip:focus-visible": {
+        "outline-color":
+            "color-mix(in srgb, var(--font-color) 32%, transparent) !important",
+        "box-shadow":
+            "0 0 0 3px color-mix(in srgb, var(--font-color) 10%, transparent) !important",
     },
     ".ai-send-btn": {
         height: "28px !important",
-        "padding-inline": "14px !important",
+        "padding-inline": "15px !important",
         "border-radius": "999px !important",
         "font-size": "12px !important",
+        "font-weight": "600 !important",
+        border: "none !important",
+        outline: "none !important",
+        background:
+            "color-mix(in srgb, var(--font-color) 92%, var(--bg)) !important",
+        color: "var(--bg) !important",
+        "box-shadow":
+            "var(--shadow-sm), inset 0 1px 0 color-mix(in srgb, var(--bg) 28%, transparent)",
+        transition:
+            "transform 0.2s var(--ease-spring), opacity 0.16s ease, box-shadow 0.16s ease",
+    },
+    ".ai-send-btn:hover": {
+        opacity: 0.9,
+        transform: "translateY(-0.5px)",
+        "box-shadow": "var(--shadow)",
+    },
+    ".ai-send-btn:active": {
+        transform: "scale(0.94)",
+    },
+    ".ai-send-btn:focus-visible": {
+        outline: "none !important",
+        "box-shadow":
+            "0 0 0 3px color-mix(in srgb, var(--font-color) 22%, transparent) !important",
     },
     ".ai-composer": {
         margin: "0 12px 12px",
         gap: "4px",
-        padding: "4px 6px 6px",
-        "border-radius": "16px",
+        padding: "6px 8px 8px",
+        "border-radius": "22px",
         background: "var(--surface-glass)",
-        "backdrop-filter": "blur(20px) saturate(180%)",
+        "backdrop-filter": "blur(22px) saturate(185%)",
         border: "1px solid var(--glass-border)",
         "box-shadow": "var(--shadow), inset 0 1px 0 var(--glass-highlight)",
         transition:
@@ -429,32 +577,77 @@ addStyle({
     },
     ".ai-composer:focus-within": {
         "border-color":
-            "color-mix(in srgb, var(--emphasis-color) 48%, transparent)",
-        "box-shadow": "var(--shadow), 0 0 0 3px var(--accent-soft)",
+            "color-mix(in srgb, var(--font-color) 28%, transparent)",
+        "box-shadow":
+            "var(--shadow), inset 0 1px 0 var(--glass-highlight), 0 0 0 3px color-mix(in srgb, var(--font-color) 8%, transparent)",
+    },
+    ".ai-composer textarea:focus-visible": {
+        outline: "none !important",
+        "box-shadow": "none !important",
+    },
+    ".ai-empty-guide": {
+        padding: "22px 24px",
+        gap: "8px",
+        alignItems: "center",
+        textAlign: "center",
+        margin: "auto",
+        maxWidth: "420px",
+        borderRadius: "22px",
+        background: "var(--surface-glass)",
+        backdropFilter: "blur(20px) saturate(180%)",
+        border: "1px solid var(--glass-border)",
+        boxShadow: "var(--shadow), inset 0 1px 0 var(--glass-highlight)",
     },
     ".chat-item": {
         "max-width": "84%",
         display: "flex",
         "flex-direction": "column",
-        gap: "4px",
+        gap: "5px",
         animation: "punCardIn 0.22s var(--ease-out-expo)",
     },
+    ".ai-msg-toolbar": {
+        display: "inline-flex",
+        alignItems: "center",
+        gap: "2px",
+        padding: "3px",
+        borderRadius: "999px",
+        background: "var(--surface-glass)",
+        backdropFilter: "blur(18px) saturate(180%)",
+        border: "1px solid var(--glass-border)",
+        boxShadow: "var(--shadow-sm), inset 0 1px 0 var(--glass-highlight)",
+        width: "fit-content",
+    },
+    ".ai-msg-toolbar button": {
+        width: "24px !important",
+        height: "24px !important",
+        padding: "0 !important",
+        borderRadius: "999px !important",
+        background: "transparent !important",
+        outline: "none !important",
+        border: "none !important",
+        transition:
+            "background-color 0.16s ease, transform 0.2s var(--ease-spring)",
+    },
+    ".ai-msg-toolbar button:hover": {
+        backgroundColor: "var(--bar-hover-color) !important",
+    },
     ".chat-bubble": {
-        padding: "11px 15px",
-        "border-radius": "16px",
-        border: "1px solid var(--border-subtle)",
+        padding: "12px 16px",
+        "border-radius": "18px",
+        border: "1px solid var(--glass-border)",
         "background-color": "var(--surface-glass)",
-        "backdrop-filter": "blur(14px)",
-        "box-shadow": "var(--shadow-sm)",
+        "backdrop-filter": "blur(18px) saturate(180%)",
+        "box-shadow": "var(--shadow-sm), inset 0 1px 0 var(--glass-highlight)",
         "line-height": "1.6",
         "user-select": "text",
         "overflow-x": "auto",
     },
     ".user .chat-bubble": {
         background:
-            "linear-gradient(135deg, var(--accent-soft), color-mix(in srgb, var(--emphasis-color) 8%, var(--surface)))",
+            "color-mix(in srgb, var(--font-color) 11%, var(--surface-glass))",
         "border-color":
-            "color-mix(in srgb, var(--emphasis-color) 28%, transparent)",
+            "color-mix(in srgb, var(--font-color) 20%, transparent)",
+        "box-shadow": "var(--shadow), inset 0 1px 0 var(--glass-highlight)",
     },
     ".system": {
         width: "100%",
@@ -482,9 +675,11 @@ addStyle({
         "margin-block": "0.4em",
     },
     ".chat-bubble pre": {
-        padding: "10px 12px",
-        "border-radius": "10px",
-        "background-color": "var(--surface-2)",
+        padding: "11px 13px",
+        "border-radius": "12px",
+        "background-color":
+            "color-mix(in srgb, var(--font-color) 5%, transparent)",
+        border: "1px solid var(--border-subtle)",
         "font-family": "var(--monospace)",
         "font-size": "12.5px",
         "overflow-x": "auto",
@@ -498,14 +693,14 @@ const composerCard = view("y")
             .style({
                 gap: "6px",
                 alignItems: "center",
-                padding: "6px 8px 0",
+                padding: "4px 6px 0",
             })
             .class(Class.smallSize)
             .add([
                 label([
                     fileInputEl.style({ display: "none" }),
                     t("上传图片"),
-                ]).class("b-like"),
+                ]).class("b-like", "ai-upload-btn"),
                 promptsEl,
                 view().style({ flex: "1" }),
                 stopEl,
@@ -513,7 +708,6 @@ const composerCard = view("y")
             ]),
         inputEl,
     ]);
-attachSpotlight(composerCard.el);
 
 const aiHeader = view("x")
     .class("ai-header")
@@ -526,7 +720,7 @@ const aiHeader = view("x")
                     .style({ fontSize: "14px", letterSpacing: "-0.01em" })
                     .add(t("AI 视觉工作台")),
                 ele("span")
-                    .class("pun-pill")
+                    .class("ai-hint-pill")
                     .add(t("支持拖入 / Ctrl+V 粘贴图片")),
             ]),
         view("x")
@@ -536,7 +730,7 @@ const aiHeader = view("x")
     ]);
 
 const aiShell = view("y")
-    .class("ai-shell", "pun-aurora-canvas")
+    .class("ai-shell")
     .add([aiHeader, showList, composerCard])
     .addInto();
 

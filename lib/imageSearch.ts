@@ -1,3 +1,5 @@
+import { isSafeHttpUrl } from "./utils";
+
 export type ImageSearchEngine =
     | "bing"
     | "baidu"
@@ -397,12 +399,14 @@ async function searchSo360(
         });
         const loc = res.headers.get("location");
         if (loc) {
-            const fullUrl = loc.startsWith("http")
+            const fullUrl = isSafeHttpUrl(loc)
                 ? loc
-                : `https://st.so.com${loc.startsWith("/") ? "" : "/"}${loc}`;
-            return { mode: "url", url: fullUrl };
+                : new URL(loc, "https://st.so.com/").toString();
+            if (isSafeHttpUrl(fullUrl)) {
+                return { mode: "url", url: fullUrl };
+            }
         }
-        if (res.url?.includes("imgkey=")) {
+        if (res.url?.includes("imgkey=") && isSafeHttpUrl(res.url)) {
             return { mode: "url", url: res.url };
         }
     } catch {
@@ -478,7 +482,11 @@ async function searchBaidu(
                 msg?: string;
                 data?: { url?: string };
             };
-            if (json.status === 0 && json.data?.url) {
+            if (
+                json.status === 0 &&
+                typeof json.data?.url === "string" &&
+                isSafeHttpUrl(json.data.url)
+            ) {
                 return { mode: "url", url: json.data.url };
             }
         }

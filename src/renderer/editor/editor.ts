@@ -365,6 +365,7 @@ const ocrImageView = view()
         [ocrImageViewWidthK]: "100%",
     })
     .addInto(ocrImagePel);
+let ocrImageSeq = 1;
 const ocrImageS = new Map<
     number,
     {
@@ -658,6 +659,7 @@ function undo() {
     }
 }
 function redo() {
+    undoStack.unundo();
     editor.push(undoStack.getData());
     if (findSwitch.gv) {
         exitFind();
@@ -1149,9 +1151,11 @@ textOut.el.style.fontSize = `${默认字体大小}px`;
 
 document.onwheel = (e) => {
     if (e.ctrlKey || (isMac && e.metaKey)) {
+        if (!e.deltaY) return;
         const d = e.deltaY / Math.abs(e.deltaY);
-        const size = Number(textOut.el.style.fontSize.replace("px", ""));
-        setFontSize(size - d);
+        const size =
+            Number(textOut.el.style.fontSize.replace("px", "")) || 默认字体大小;
+        setFontSize(Math.min(72, Math.max(10, size - d)));
     }
 };
 function setFontSize(font_size: number) {
@@ -1283,8 +1287,12 @@ for (const i of editTools) {
         let t = editor.selections.get(s);
 
         for (const regex of i.regex) {
-            const r = new RegExp(regex.r, "g");
-            t = t.replace(r, regex.p);
+            try {
+                const r = new RegExp(regex.r, "g");
+                t = t.replace(r, regex.p);
+            } catch (err) {
+                console.error(err);
+            }
         }
 
         editor.selections.replace(t, s);
@@ -1676,6 +1684,15 @@ function renderSpellcheck(list: SpellItem[]) {
 
 /************************************搜索 */
 
+function isSafeHttpUrl(raw: string): boolean {
+    try {
+        const u = new URL(raw);
+        return u.protocol === "http:" || u.protocol === "https:";
+    } catch {
+        return false;
+    }
+}
+
 /**
  * 判断是否为链接
  * @param url 链接
@@ -1684,12 +1701,11 @@ function renderSpellcheck(list: SpellItem[]) {
  */
 function isLink(url: string, s: boolean) {
     if (s) {
+        const trimmed = url.trim();
+        if (!trimmed || /[\s\r\n]/.test(trimmed)) return false;
         const regex =
-            /((([A-Za-z]{3,9}:(?:\/\/)?)(?:[-;:&=+$,\w]+@)?[A-Za-z0-9.-]+(:[0-9]+)?|(?:www.|[-;:&=+$,\w]+@)[A-Za-z0-9.-]+)((?:\/[+~%/.\w-_]*)?\??(?:[-+=&;%@.\w_]*)#?(?:[\w]*))?)/g;
-        if (url.match(regex) != null) {
-            return true;
-        }
-        return false;
+            /^(?:https?:\/\/(?:[-;:&=+$,\w]+@)?[A-Za-z0-9.-]+(?::[0-9]+)?|www\.[A-Za-z0-9.-]+(?::[0-9]+)?|(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?::[0-9]+)?)(?:\/[^\s]*)?$/i;
+        return regex.test(trimmed);
     }
     // 有.或://就行
     if (
@@ -1736,7 +1752,9 @@ function showT(st: string, m: setting["主页面"]["模式"]) {
 function openUrl(url: string) {
     const 内建url = url.startsWith("translate");
     if (浏览器打开 && !内建url) {
-        shell.openExternal(url);
+        if (isSafeHttpUrl(url)) {
+            shell.openExternal(url);
+        }
     } else {
         renderSend("open_this_browser", [windowName, url]);
     }
@@ -1754,10 +1772,12 @@ function openTab(id: "search" | "translate") {
 }
 
 function openLink(slink: string) {
-    let link = slink.replace(/[(^\s)(\s$)]/g, "");
-    if (link.match(/\/\//g) == null) {
+    let link = slink.trim();
+    if (!link) return;
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:(?:\/\/|[^0-9])/.test(link)) {
         link = `https://${link}`;
     }
+    if (!isSafeHttpUrl(link)) return;
 
     openUrl(link);
 }
@@ -1971,13 +1991,21 @@ renderOn("editorInit", ([name, list]) => {
 
     if (list.type === "qr") {
         editor.push(`${t("二维码识别中……")} ${t("请等候")}`);
-        import("qr-scanner-wechat").then(async (qr) => {
-            const img = new Image();
-            img.src = list.content;
-            const result = await qr.scan(img);
-            const text = result.text;
-            showT(text || "", mainType);
-        });
+        import("qr-scanner-wechat")
+            .then(async (qr) => {
+                const img = new Image();
+                img.src = list.content;
+                await img.decode();
+                const result = await qr.scan(img);
+                const text = result.text;
+                showT(text || "", mainType);
+            })
+            .catch((err) => {
+                console.error(err);
+                editor.push(
+                    `${t("识别错误")}\n${err instanceof Error ? err.message : String(err)}`,
+                );
+            });
     }
 });
 
@@ -2161,8 +2189,8 @@ function setConciseMode(m: boolean) {
     const bSize = {
         top:
             // @ts-ignore
-            window.navigator?.windowControlsOverlay.getTitlebarAreaRect()
-                .height || 0,
+            window.navigator?.windowControlsOverlay?.getTitlebarAreaRect()
+                ?.height || 0,
         bottom: 48,
     };
     if (m) {
@@ -2572,6 +2600,8 @@ function putDatatransfer(data: DataTransfer | null) {
 
 function runOcr() {
     const output: OCROutPut[] = [];
+    const total = ocrImageS.size;
+    let completed = 0;
     const type = ocrImageEngine.el.gv;
     ocrTextNodes.clear();
     let count = 0;
@@ -2603,14 +2633,16 @@ function runOcr() {
 
     function addOcrToEditor(text: OCROutPut, i: number) {
         output[i] = text;
-        if (output.length === ocrImageS.size) {
+        completed++;
+        if (completed === total) {
+            const valid = output.filter(Boolean);
             stackAdd(
-                output
-                    .map((i) => i.raw.map((i) => i.text).join("\n"))
+                valid
+                    .map((item) => item.raw.map((r) => r.text).join("\n"))
                     .join("\n"),
             );
 
-            editor.push(output.map((i) => i.text).join("\n"));
+            editor.push(valid.map((item) => item.text).join("\n"));
             stackAdd();
 
             editor.selectAll();
@@ -2785,7 +2817,7 @@ function addOcrPhoto(base: string) {
     div.add([textEl, img, animateMask]);
 
     ocrImageView.add(pel);
-    ocrImageS.set(Date.now(), {
+    ocrImageS.set(ocrImageSeq++, {
         el: pel,
         src: base,
         imgEl: img,
@@ -2835,15 +2867,17 @@ ocrImageView.el.onpointermove = () => {
 };
 
 function getImgSelect() {
-    const range = document.getSelection()?.getRangeAt(0);
+    const sel = document.getSelection();
+    if (!sel || sel.rangeCount === 0) return null;
+    const range = sel.getRangeAt(0);
     if (!range) return null;
     console.log(range);
     const div = (
         range.commonAncestorContainer.nodeName === "DIV"
             ? range.commonAncestorContainer
-            : // @ts-ignore
-              range.commonAncestorContainer.parentElement.parentElement
-    ) as HTMLDivElement;
+            : range.commonAncestorContainer.parentElement?.parentElement
+    ) as HTMLDivElement | null | undefined;
+    if (!div) return null;
     const allTextNodes = ocrTextNodes.get(div);
     if (!allTextNodes) return null;
     const startNode = range.startContainer;
@@ -2851,11 +2885,10 @@ function getImgSelect() {
     const rStartOffset = range.startOffset;
     let rEndOffset = range.endOffset;
     if (endNode.nodeName === "P") {
-        // @ts-ignore
-        const lastText = endNode.previousSibling.childNodes[0];
+        const lastText = endNode.previousSibling?.childNodes?.[0];
+        if (!lastText) return null;
         endNode = lastText;
-        // @ts-ignore
-        rEndOffset = lastText.textContent?.length;
+        rEndOffset = lastText.textContent?.length ?? 0;
     }
     let start = 0;
     let end = 0;

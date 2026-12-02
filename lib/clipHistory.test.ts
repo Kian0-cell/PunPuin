@@ -159,4 +159,68 @@ describe("clipHistory", () => {
         expect(fs.existsSync(e3.filePath)).toBe(true);
         expect(fs.existsSync(e4.filePath)).toBe(true);
     });
+
+    it("blocks path traversal entries in poisoned index.json from resolve/list/delete/clear", () => {
+        const dir = makeTempDir();
+        const secretPath = path.join(dir, "secret.txt");
+        fs.writeFileSync(secretPath, "top-secret", "utf8");
+
+        const histDir = path.join(dir, "clip_history");
+        fs.mkdirSync(histDir, { recursive: true });
+        fs.writeFileSync(
+            path.join(histDir, "index.json"),
+            JSON.stringify([
+                {
+                    id: "evil-1",
+                    file: "../secret.txt",
+                    createdAt: 1000,
+                    width: 10,
+                    height: 10,
+                    sizeBytes: 10,
+                    action: "copy",
+                },
+                {
+                    id: "evil-2",
+                    file: "..\\secret.txt",
+                    createdAt: 1001,
+                    width: 10,
+                    height: 10,
+                    sizeBytes: 10,
+                    action: "copy",
+                },
+            ]),
+            "utf8",
+        );
+
+        expect(listClipHistory(dir)).toEqual([]);
+        expect(resolveClipHistoryFile(dir, "evil-1")).toBeNull();
+        expect(resolveClipHistoryFile(dir, "evil-2")).toBeNull();
+        expect(deleteClipHistory(dir, "evil-1")).toBe(false);
+        expect(clearClipHistory(dir)).toBe(0);
+        expect(fs.existsSync(secretPath)).toBe(true);
+        expect(fs.readFileSync(secretPath, "utf8")).toBe("top-secret");
+    });
+
+    it("does not wipe history when maxItems is NaN", () => {
+        const dir = makeTempDir();
+        const e1 = addClipHistory(dir, {
+            buffer: Buffer.from("keep-1"),
+            width: 50,
+            height: 50,
+            action: "copy",
+            now: 1000,
+        })!;
+        const e2 = addClipHistory(dir, {
+            buffer: Buffer.from("keep-22"),
+            width: 60,
+            height: 60,
+            action: "save",
+            now: 6000,
+            maxItems: Number.NaN,
+        })!;
+
+        expect(listClipHistory(dir).map((x) => x.id)).toEqual([e2.id, e1.id]);
+        expect(fs.existsSync(e1.filePath)).toBe(true);
+        expect(fs.existsSync(e2.filePath)).toBe(true);
+    });
 });

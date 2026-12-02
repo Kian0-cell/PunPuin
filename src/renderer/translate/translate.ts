@@ -1,17 +1,11 @@
 import { matchFitLan } from "xtranslator";
-import {
-    attachSpotlight,
-    Class,
-    cssColor,
-    getImgUrl,
-    initStyle,
-    showToast,
-} from "../root/root";
+import { Class, cssColor, getImgUrl, initStyle, showToast } from "../root/root";
 
 const fs = require("node:fs") as typeof import("fs");
 
 import { initFastText } from "@xushengfeng/fasttext_wasm";
 import {
+    addStyle,
     button,
     ele,
     frame,
@@ -38,6 +32,180 @@ function iconButton(img: IconType) {
     return button(image(getImgUrl(`${img}.svg`), "icon").class("icon"));
 }
 
+addStyle({
+    ".tr-input-card": {
+        flexShrink: 0,
+        overflow: "hidden",
+        borderRadius: "22px",
+        background: "var(--surface-glass)",
+        backdropFilter: "blur(22px) saturate(185%)",
+        border: "1px solid var(--glass-border)",
+        boxShadow: "var(--shadow), inset 0 1px 0 var(--glass-highlight)",
+        transition:
+            "border-color var(--transition), box-shadow var(--transition)",
+    },
+    ".tr-input-card:focus-within": {
+        borderColor: "color-mix(in srgb, var(--font-color) 28%, transparent)",
+        boxShadow:
+            "var(--shadow), inset 0 1px 0 var(--glass-highlight), 0 0 0 3px color-mix(in srgb, var(--font-color) 8%, transparent)",
+    },
+    ".tr-input-card textarea:focus-visible": {
+        outline: "none !important",
+        boxShadow: "none !important",
+    },
+    ".tr-kbd": {
+        display: "inline-flex",
+        alignItems: "center",
+        padding: "2px 8px",
+        borderRadius: "999px",
+        fontSize: "11px",
+        lineHeight: "1.35",
+        fontFamily: "var(--monospace)",
+        color: "var(--font-color-ll)",
+        background: "color-mix(in srgb, var(--font-color) 6%, transparent)",
+        border: "1px solid var(--border-subtle)",
+        boxShadow: "none",
+    },
+    ".tr-clear-btn": {
+        width: "24px !important",
+        height: "24px !important",
+        padding: "0 !important",
+        borderRadius: "999px !important",
+        fontSize: "14px",
+        lineHeight: "1",
+        backgroundColor: "transparent !important",
+        outline: "none !important",
+        border: "none !important",
+        color: "var(--font-color-l)",
+        alignItems: "center",
+        justifyContent: "center",
+        transition:
+            "background-color 0.16s ease, color 0.16s ease, transform 0.2s var(--ease-spring)",
+    },
+    ".tr-clear-btn:hover": {
+        backgroundColor: "var(--hover-color) !important",
+        color: "var(--font-color)",
+    },
+    ".tr-clear-btn:focus-visible": {
+        outline: "none !important",
+        boxShadow:
+            "0 0 0 2px color-mix(in srgb, var(--font-color) 22%, transparent) !important",
+    },
+    ".tr-lang-pill": {
+        justifyContent: "center",
+        alignItems: "center",
+        alignSelf: "center",
+        flexShrink: 0,
+        padding: "4px 6px",
+        borderRadius: "999px",
+        gap: "4px",
+        background: "var(--surface-glass)",
+        backdropFilter: "blur(22px) saturate(185%)",
+        border: "1px solid var(--glass-border)",
+        boxShadow: "var(--shadow-sm), inset 0 1px 0 var(--glass-highlight)",
+    },
+    ".tr-lang-select": {
+        height: "30px !important",
+        borderRadius: "999px !important",
+        paddingInline: "12px 14px !important",
+        backgroundColor: "transparent !important",
+        outline: "none !important",
+        border: "none !important",
+        fontSize: "13px",
+        fontWeight: 500,
+        transition: "background-color 0.16s ease, color 0.16s ease",
+    },
+    ".tr-lang-select:hover": {
+        backgroundColor:
+            "color-mix(in srgb, var(--font-color) 8%, transparent) !important",
+    },
+    ".tr-lang-select:focus-visible": {
+        outline: "none !important",
+        boxShadow:
+            "0 0 0 2px color-mix(in srgb, var(--font-color) 20%, transparent) !important",
+    },
+    ".tr-lang-swap": {
+        width: "30px !important",
+        height: "30px !important",
+        padding: "0 !important",
+        borderRadius: "999px !important",
+        backgroundColor:
+            "color-mix(in srgb, var(--font-color) 6%, transparent) !important",
+        outline: "none !important",
+        border: "none !important",
+        transition:
+            "background-color 0.16s ease, transform 0.2s var(--ease-spring)",
+    },
+    ".tr-lang-swap:hover": {
+        backgroundColor:
+            "color-mix(in srgb, var(--font-color) 12%, transparent) !important",
+    },
+    ".tr-lang-swap:focus-visible": {
+        outline: "none !important",
+        boxShadow:
+            "0 0 0 2px color-mix(in srgb, var(--font-color) 20%, transparent) !important",
+    },
+    ".tr-result-card": {
+        width: "100%",
+        padding: "14px 16px",
+        borderRadius: "20px",
+        background: "var(--surface-glass)",
+        backdropFilter: "blur(20px) saturate(180%)",
+        border: "1px solid var(--glass-border)",
+        boxShadow: "var(--shadow-sm), inset 0 1px 0 var(--glass-highlight)",
+        transition:
+            "border-color var(--transition), box-shadow var(--transition)",
+    },
+    ".tr-result-card:hover": {
+        borderColor: "color-mix(in srgb, var(--font-color) 20%, transparent)",
+    },
+    ".tr-tool-btn": {
+        width: "28px !important",
+        height: "28px !important",
+        padding: "0 !important",
+        borderRadius: "999px !important",
+        backgroundColor: "transparent !important",
+        outline: "none !important",
+        border: "none !important",
+        transition:
+            "background-color 0.16s ease, transform 0.2s var(--ease-spring)",
+    },
+    ".tr-tool-btn:hover": {
+        backgroundColor: "var(--hover-color) !important",
+    },
+    ".tr-tool-btn:focus-visible": {
+        outline: "none !important",
+        boxShadow:
+            "0 0 0 2px color-mix(in srgb, var(--font-color) 20%, transparent) !important",
+    },
+    ".tr-engine-badge": {
+        display: "inline-flex",
+        alignItems: "center",
+        padding: "3px 10px",
+        borderRadius: "999px",
+        fontSize: "11.5px",
+        fontWeight: 600,
+        lineHeight: "1.35",
+        backgroundColor:
+            "color-mix(in srgb, var(--font-color) 7%, transparent)",
+        color: "var(--font-color-l)",
+        border: "1px solid var(--border-subtle)",
+        whiteSpace: "nowrap",
+    },
+    ".tr-empty-card": {
+        margin: "auto",
+        padding: "20px 26px",
+        borderRadius: "20px",
+        background: "var(--surface-glass)",
+        backdropFilter: "blur(20px) saturate(180%)",
+        border: "1px solid var(--glass-border)",
+        boxShadow: "var(--shadow-sm), inset 0 1px 0 var(--glass-highlight)",
+        textAlign: "center",
+        color: "var(--font-color-l)",
+        fontSize: "13px",
+    },
+});
+
 pack(document.body)
     .style({
         display: "flex",
@@ -47,7 +215,7 @@ pack(document.body)
         padding: "12px",
         gap: "10px",
     })
-    .class(Class.gap, "pun-aurora-canvas");
+    .class(Class.gap);
 
 const charCount = txt("0 字").style({
     fontSize: "11.5px",
@@ -56,15 +224,8 @@ const charCount = txt("0 字").style({
 });
 
 const clearInputBtn = button("×")
+    .class("tr-clear-btn")
     .attr({ title: "清空" })
-    .style({
-        width: "22px",
-        height: "22px",
-        padding: "0",
-        borderRadius: "999px",
-        fontSize: "14px",
-        lineHeight: "1",
-    })
     .on("click", () => {
         input.el.value = "";
         updateCharCount();
@@ -76,7 +237,7 @@ const input = ele("textarea")
     .attr({ placeholder: t("输入或粘贴需要翻译的文本...") })
     .style({
         width: "100%",
-        padding: "10px 12px 4px",
+        padding: "14px 16px 8px",
         border: "none",
         // @ts-ignore
         "field-sizing": "content",
@@ -95,44 +256,29 @@ function updateCharCount() {
 }
 
 const inputCard = view("y")
-    .class("pun-card", "pun-glass-panel")
-    .style({
-        flexShrink: 0,
-        overflow: "hidden",
-        borderRadius: "16px",
-    })
+    .class("tr-input-card")
     .add([
         input,
         view("x")
             .style({
                 alignItems: "center",
                 justifyContent: "space-between",
-                padding: "4px 12px 9px",
+                padding: "4px 14px 10px",
             })
             .add([
                 view("x")
                     .style({ alignItems: "center", gap: "8px" })
                     .add([
                         charCount,
-                        txt(t("Ctrl+Enter 立即翻译")).style({
-                            fontSize: "11px",
-                            color: cssColor.font.llight,
-                        }),
+                        ele("kbd")
+                            .class("tr-kbd")
+                            .add(t("Ctrl+Enter 立即翻译")),
                     ]),
                 clearInputBtn,
             ]),
     ]);
-attachSpotlight(inputCard.el);
 
-const lans = view("x").class("pun-glass-panel").style({
-    justifyContent: "center",
-    alignItems: "center",
-    alignSelf: "center",
-    flexShrink: 0,
-    padding: "5px 8px",
-    borderRadius: "999px",
-    gap: "8px",
-});
+const lans = view("x").class("tr-lang-pill");
 
 const setLan = (el: HTMLSelectElement, lan: string) => {
     const supportLans = Array.from(el.querySelectorAll("option")).map(
@@ -143,12 +289,14 @@ const setLan = (el: HTMLSelectElement, lan: string) => {
 };
 
 const lansFrom = ele("select")
+    .class("tr-lang-select")
     .on("change", () => {
         translate(input.el.value);
     })
     .bindGet((el) => el.value)
     .bindSet((lan: string, el) => setLan(el, lan));
 const lansTo = ele("select")
+    .class("tr-lang-select")
     .on("change", () => {
         translate(input.el.value);
     })
@@ -156,6 +304,7 @@ const lansTo = ele("select")
     .bindSet((lan: string, el) => setLan(el, lan));
 
 const swapLangBtn = iconButton("replace")
+    .class("tr-lang-swap")
     .attr({ title: "互换语言" })
     .on("click", () => {
         const fromV = lansFrom.gv;
@@ -212,26 +361,27 @@ function translate(_text: string) {
     const toLan = lansTo.gv;
 
     for (const [cardIdx, i] of fyq.entries()) {
-        const copy = iconButton("copy");
-        const save = iconButton("star").style({
-            display:
-                showCang.fetch.length || showCang.文件.length ? "" : "none",
-        });
-        const reTry = iconButton("reload").on("click", () => {
-            f();
-        });
-        const checkEl = iconButton("replace").style({
-            display: fromLan === "auto" ? "none" : "", // todo 读取自动语言
-        });
+        const copy = iconButton("copy").class("tr-tool-btn");
+        const save = iconButton("star")
+            .class("tr-tool-btn")
+            .style({
+                display:
+                    showCang.fetch.length || showCang.文件.length ? "" : "none",
+            });
+        const reTry = iconButton("reload")
+            .class("tr-tool-btn")
+            .on("click", () => {
+                f();
+            });
+        const checkEl = iconButton("replace")
+            .class("tr-tool-btn")
+            .style({
+                display: fromLan === "auto" ? "none" : "", // todo 读取自动语言
+            });
         const e = frame(`result${i.id}`, {
             _: view()
-                .class("pun-card")
+                .class("tr-result-card")
                 .style({
-                    width: "100%",
-                    padding: "13px 15px",
-                    borderRadius: "15px",
-                    backgroundColor: "var(--surface-glass)",
-                    backdropFilter: "blur(16px)",
                     animation: `punCardIn 0.24s var(--ease-out-expo) ${Math.min(cardIdx * 45, 220)}ms both`,
                 }),
             title: {
@@ -249,7 +399,7 @@ function translate(_text: string) {
                 reTry,
                 checkEl,
                 _spacer: spacer(),
-                name: txt(i.name).class("pun-pill"),
+                name: txt(i.name).class("tr-engine-badge"),
             },
             content: pText(t("翻译中...")).class("pun-shimmer-text").style({
                 lineHeight: "1.6",
@@ -261,7 +411,6 @@ function translate(_text: string) {
                 fontSize: "0.92em",
             }),
         });
-        attachSpotlight(e.el.el);
         results.add(e.el);
         const c = e.els.content;
         let currentTranslated = "";
@@ -298,26 +447,37 @@ function translate(_text: string) {
                     c.el.classList.remove("pun-shimmer-text");
                     c.sv(ttext);
                     checkEl.el.onclick = async () => {
-                        const ret = await ff
-                            // @ts-ignore
-                            .run(ttext, toLan, fromLan);
-                        e.els.reTrans.sv(ret);
+                        try {
+                            const ret = await ff
+                                // @ts-ignore
+                                .run(ttext, toLan, fromLan);
+                            e.els.reTrans.sv(ret);
+                        } catch (err) {
+                            console.error(err);
+                            const msg =
+                                err instanceof Error
+                                    ? err.message
+                                    : String(err);
+                            e.els.reTrans.sv(msg);
+                        }
                     };
                 })
-                .catch((err: Error) => {
+                .catch((err: unknown) => {
                     console.error(err);
+                    const msg =
+                        err instanceof Error ? err.message : String(err);
                     c.el.classList.remove("pun-shimmer-text");
                     e.el.style({ order: 1 });
-                    if (err.message.includes("[1]")) {
+                    if (msg.includes("[1]")) {
                         c.sv(
                             `${t("不支持输入语言")} ${getLansName([fromLan])[0].text}`,
                         );
-                    } else if (err.message.includes("[2]")) {
+                    } else if (msg.includes("[2]")) {
                         c.sv(
                             `${t("不支持输出语言")} ${getLansName([toLan])[0].text}`,
                         );
                     } else if (i.type === "bergamot") {
-                        c.sv(err.message);
+                        c.sv(msg);
                     } else
                         c.sv(t("翻译失败，请重试，点击查看错误信息")).on(
                             "click",
@@ -337,7 +497,11 @@ function translate(_text: string) {
     );
 
     if (fyq.length === 0) {
-        results.add(p(t("请在设置添加翻译器")));
+        results.add(
+            view()
+                .class("tr-empty-card")
+                .add(p(t("请在设置添加翻译器"))),
+        );
     }
 }
 
@@ -367,7 +531,9 @@ function saveTemplate(t: string, obj: saveData) {
 function saveFile(obj: saveData) {
     const filesx = showCang.文件;
     for (const i of filesx) {
-        fs.appendFile(i.path, `\n${saveTemplate(i.template, obj)}`, () => {});
+        fs.appendFile(i.path, `\n${saveTemplate(i.template, obj)}`, (err) => {
+            if (err) console.error("保存到文件失败", i.path, err);
+        });
     }
 }
 
@@ -378,7 +544,15 @@ function saveFetch(obj: saveData) {
             method: i.method,
             body: saveTemplate(i.body, obj),
             headers: i.headers,
-        });
+        })
+            .then((res) => {
+                if (!res.ok) {
+                    console.error("保存到网络失败", res.status, res.statusText);
+                }
+            })
+            .catch((err) => {
+                console.error("保存到网络失败", err);
+            });
     }
 }
 
@@ -422,9 +596,14 @@ function detectLan(text: string) {
     lansTo.sv(toLan);
 }
 
-const inputText = decodeURIComponent(
-    new URLSearchParams(location.search).get("text") || "",
-).trim();
+const inputText = (() => {
+    const raw = new URLSearchParams(location.search).get("text") || "";
+    try {
+        return decodeURIComponent(raw);
+    } catch {
+        return raw;
+    }
+})().trim();
 
 const fyq = store.get("翻译.翻译器");
 const fanyiqi = new Map(
@@ -482,7 +661,8 @@ input
         composing = false;
     });
 
-let lastTrans: NodeJS.Timeout;
+let lastTrans: ReturnType<typeof setTimeout> | undefined;
+let lastDetect: ReturnType<typeof setTimeout> | undefined;
 
 input.on("input", () => {
     updateCharCount();
@@ -491,5 +671,8 @@ input.on("input", () => {
     lastTrans = setTimeout(() => {
         translate(input.el.value);
     }, 1200);
-    detectLan(input.el.value);
+    if (lastDetect) clearTimeout(lastDetect);
+    lastDetect = setTimeout(() => {
+        detectLan(input.el.value);
+    }, 250);
 });

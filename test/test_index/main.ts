@@ -1,4 +1,4 @@
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -177,11 +177,15 @@ const testList: {
 ];
 
 const testResultsPath = "./test_results.json";
-const testResults: { name: string; state: state }[] = fs.existsSync(
-    testResultsPath,
-)
-    ? JSON.parse(fs.readFileSync(testResultsPath, "utf-8"))
-    : [];
+const testResults: { name: string; state: state }[] = (() => {
+    if (!fs.existsSync(testResultsPath)) return [];
+    try {
+        const parsed = JSON.parse(fs.readFileSync(testResultsPath, "utf-8"));
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+})();
 
 const isMac = process.platform === "darwin";
 
@@ -381,6 +385,7 @@ const defaultSetting: setting = {
             最大阈值: 150,
         },
         识别窗口: true,
+        识别窗口元素: true,
         记忆: { 开启: false, rects: {} },
         颜色: {
             遮罩: "#0008",
@@ -388,6 +393,7 @@ const defaultSetting: setting = {
             光标参考线: "#00f",
             选区参考线: "#1115",
         },
+        动画: true,
         参考线: {
             光标: false,
             选区: { x: [], y: [] },
@@ -514,6 +520,10 @@ const defaultSetting: setting = {
         自动清除历史记录: false,
         d: 14,
     },
+    截图历史: {
+        开启: true,
+        最大数量: 100,
+    },
     ding_dock: [0, 0],
     贴图: {
         窗口: {
@@ -547,6 +557,7 @@ const defaultSetting: setting = {
     主页面大小: [800, 600, false],
     时间格式: "MM/DD hh:mm:ss",
     硬件加速: true,
+    渲染模式: "auto",
     更新: {
         检查更新: true,
         频率: "start",
@@ -658,6 +669,7 @@ async function selectTest() {
     const toTest = testResultsL.filter((i) => i.state === null);
     if (toTest.length === 0) {
         console.log("无需要测试项目");
+        return;
     } else {
         if (!(await confirm({ message: "进行测试" }))) return;
     }
@@ -677,9 +689,10 @@ async function selectTest() {
         path.join(testConfigTempPath, "config.json"),
         JSON.stringify(settingX, null, 4),
     );
-    execSync(
-        `"${"../../build/linux-unpacked/e-search"}" --userData "${testConfigTempPath}"`,
-    );
+    execFileSync("../../build/linux-unpacked/e-search", [
+        "--userData",
+        testConfigTempPath,
+    ]);
 
     const result = await select({
         message: "运行结束，选择测试结果",

@@ -3,7 +3,6 @@ import {
     button,
     type ElType,
     image,
-    spacer,
     trackPoint,
     txt,
     view,
@@ -91,10 +90,14 @@ const dingPhotoClass = addClass(
     {
         "&:hover": {
             boxShadow:
-                "var(--shadow-lg), 0 0 0 1.5px color-mix(in srgb, var(--emphasis-color) 52%, transparent)",
+                "0 14px 36px rgba(0, 0, 0, 0.32), 0 2px 8px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(255, 255, 255, 0.28)",
         },
         "&:focus": {
             outline: "none",
+        },
+        "&:focus-visible": {
+            boxShadow:
+                "0 14px 36px rgba(0, 0, 0, 0.34), 0 0 0 2px rgba(255, 255, 255, 0.82)",
         },
     },
 );
@@ -102,16 +105,51 @@ const dingPhotoClass = addClass(
 const dingPhotoHightClass = addClass(
     {
         boxShadow:
-            "var(--shadow-lg), 0 0 0 1px color-mix(in srgb, var(--emphasis-color) 32%, transparent)",
+            "0 12px 30px rgba(0, 0, 0, 0.26), 0 2px 6px rgba(0, 0, 0, 0.16), 0 0 0 1px rgba(255, 255, 255, 0.18)",
     },
     {},
 );
 
 const toolBarButtonsClass = addClass(
-    {},
+    {
+        display: "flex",
+        alignItems: "center",
+        gap: "2px",
+    },
     {
         "&>button": {
-            height: "32px",
+            width: "28px",
+            height: "28px",
+            padding: "0",
+            borderRadius: "999px",
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            transition:
+                "background-color 0.14s ease, transform 0.18s var(--ease-spring)",
+        },
+        "&>button:hover": {
+            backgroundColor: "var(--bar-hover-color)",
+            transform: "translateY(-0.5px) scale(1.04)",
+        },
+        "&>button:active": {
+            transform: "var(--button-active)",
+        },
+        "&>button > .icon": {
+            width: "15px",
+            height: "15px",
+            maxWidth: "none",
+            maxHeight: "none",
+        },
+    },
+);
+
+const closeBtnClass = addClass(
+    {},
+    {
+        "&:hover": {
+            backgroundColor: "rgba(239, 68, 68, 0.22) !important",
+            color: "var(--danger)",
         },
     },
 );
@@ -218,8 +256,14 @@ async function acquireLiveStream(sourceId: string, fps: number) {
         });
         liveStreamPending.set(sourceId, pending);
     }
-    const stream = await pending;
-    liveStreamPending.delete(sourceId);
+    let stream: MediaStream;
+    try {
+        stream = await pending;
+    } finally {
+        if (liveStreamPending.get(sourceId) === pending) {
+            liveStreamPending.delete(sourceId);
+        }
+    }
     const now = liveStreamPool.get(sourceId);
     if (now) {
         now.refs++;
@@ -240,9 +284,9 @@ function releaseLiveStream(sourceId: string) {
 
 const transformList = store.get("贴图.窗口.变换");
 const tranStyle = document.createElement("style");
-for (const [i, t] of transformList.entries()) {
-    tranStyle.innerHTML += `.tran${i}{${t}}`;
-}
+tranStyle.textContent = transformList
+    .map((t, i) => `.tran${i}{${String(t).replace(/[{}]/g, "")}}`)
+    .join("");
 document.body.appendChild(tranStyle);
 
 export function iconEl(src: IconType): ElType<HTMLImageElement> {
@@ -292,7 +336,7 @@ async function encodeDingSource(url: string, format: ImageFormat) {
 
 export function editDing(data: DingItemData, url = getUrl(data)) {
     const b = Buffer.from(
-        url.replace(/^data:image\/\w+;base64,/, ""),
+        url.replace(/^data:image\/[\w.+-]+;base64,/, ""),
         "base64",
     );
     renderSend("edit_pic", [b]);
@@ -331,15 +375,22 @@ export function createDingItem(opts: DingItemOptions): DingItem {
         .class(Class.glassBar)
         .class(Class.hide)
         .style({
-            padding: "4px",
-            gap: "4px",
-            bottom: "4px",
-            borderRadius: "4px",
+            padding: "5px 12px",
+            gap: "6px",
+            bottom: "10px",
+            borderRadius: "999px",
+            fontSize: "12px",
+            fontWeight: "500",
+            lineHeight: "1.3",
             alignItems: "center",
             position: "absolute",
             zIndex: 2,
             left: "50%",
             transform: "translateX(-50%)",
+            whiteSpace: "nowrap",
+            backdropFilter: "blur(28px) saturate(195%)",
+            boxShadow:
+                "0 10px 26px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22)",
         })
         .add(liveStateText);
 
@@ -398,6 +449,12 @@ export function createDingItem(opts: DingItemOptions): DingItem {
         return canvas.toDataURL("image/png");
     }
 
+    let liveTrackCleanups: (() => void)[] = [];
+    function clearLiveTrackListeners() {
+        for (const off of liveTrackCleanups) off();
+        liveTrackCleanups = [];
+    }
+
     async function startLive() {
         const sourceId = liveSourceId;
         if (!sourceId) return;
@@ -409,16 +466,21 @@ export function createDingItem(opts: DingItemOptions): DingItem {
                 return;
             }
             video.srcObject = stream;
+            clearLiveTrackListeners();
+            const onTrackEnded = () => {
+                liveFailed = true;
+                liveStreamPool.delete(sourceId);
+                video.style.opacity = "0";
+                liveStateText.sv("动态源已断开");
+                liveStateBar.el.classList.remove(Class.hide);
+                reconnectB.style({ display: "" });
+                setToolbarZoom(div.el.offsetWidth);
+            };
             for (const track of stream.getVideoTracks()) {
-                track.onended = () => {
-                    liveFailed = true;
-                    liveStreamPool.delete(sourceId);
-                    video.style.opacity = "0";
-                    liveStateText.sv("动态源已断开");
-                    liveStateBar.el.classList.remove(Class.hide);
-                    reconnectB.style({ display: "" });
-                    setToolbarZoom(div.el.offsetWidth);
-                };
+                track.addEventListener("ended", onTrackEnded);
+                liveTrackCleanups.push(() =>
+                    track.removeEventListener("ended", onTrackEnded),
+                );
             }
             await video.play().catch(() => {});
             video.style.opacity = "1";
@@ -454,21 +516,33 @@ export function createDingItem(opts: DingItemOptions): DingItem {
         .class(Class.glassBar)
         .class(Class.hide)
         .style({
-            padding: "4px 8px",
+            padding: "5px 12px",
             gap: "8px",
-            bottom: "4px",
-            borderRadius: "4px",
+            bottom: "10px",
+            borderRadius: "999px",
+            fontSize: "12px",
+            fontWeight: "500",
+            lineHeight: "1.3",
             alignItems: "center",
             position: "absolute",
             zIndex: 3,
             left: "50%",
             transform: "translateX(-50%)",
             whiteSpace: "nowrap",
+            backdropFilter: "blur(28px) saturate(195%)",
+            boxShadow:
+                "0 10px 26px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22)",
         })
         .add([
             adjustText,
             button("完成")
-                .style({ width: "auto", padding: "0 8px" })
+                .style({
+                    width: "auto",
+                    height: "24px",
+                    padding: "0 10px",
+                    borderRadius: "999px",
+                    fontSize: "12px",
+                })
                 .on("click", () => setAdjust(false)),
         ]);
 
@@ -535,7 +609,7 @@ export function createDingItem(opts: DingItemOptions): DingItem {
         position: "absolute",
         top: 0,
         left: 0,
-        padding: "6px",
+        padding: "8px 10px 24px",
         boxSizing: "border-box",
         zIndex: 2,
         pointerEvents: "none",
@@ -543,14 +617,19 @@ export function createDingItem(opts: DingItemOptions): DingItem {
     const toolBarC = view("x")
         .attr({ id: "tool_bar_c" })
         .style({
-            padding: "4px 8px",
-            gap: "4px",
+            padding: "4px 6px",
+            gap: "2px",
             boxSizing: "border-box",
-            width: "100%",
+            width: "fit-content",
+            maxWidth: "100%",
+            margin: "0 auto",
             borderRadius: "999px",
             alignItems: "center",
             userSelect: "none",
             pointerEvents: "auto",
+            backdropFilter: "blur(28px) saturate(195%)",
+            boxShadow:
+                "0 12px 28px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 1px 0 0 rgba(255, 255, 255, 0.1), inset 0 -1px 0 rgba(0, 0, 0, 0.12)",
             transition:
                 "transform 0.28s cubic-bezier(0.22, 1.18, 0.36, 1), opacity 0.2s ease",
         })
@@ -569,7 +648,7 @@ export function createDingItem(opts: DingItemOptions): DingItem {
                 const visible = el.getAttribute("data-show") === "true";
                 el.style.transform = visible
                     ? "translate3d(0, 0, 0) scale(1)"
-                    : "translate3d(0, -120%, 0) scale(0.96)";
+                    : "translate3d(0, -150%, 0) scale(0.96)";
                 el.style.opacity = visible ? "1" : "0";
                 el.style.pointerEvents = visible ? "auto" : "none";
             }
@@ -594,10 +673,28 @@ export function createDingItem(opts: DingItemOptions): DingItem {
     const concorlClass = addClass(
         {
             cursor: "ew-resize",
+            height: "28px",
+            padding: "0 8px",
+            gap: "4px",
+            borderRadius: "999px",
+            alignItems: "center",
+            fontFamily: "var(--monospace)",
+            fontSize: "12px",
+            fontWeight: "500",
+            fontVariantNumeric: "tabular-nums",
+            lineHeight: "1",
+            whiteSpace: "nowrap",
+            transition: "background-color 0.14s ease",
         },
         {
+            "&:hover": {
+                backgroundColor: "var(--bar-hover-color)",
+            },
             "& .icon": {
-                width: "32px",
+                width: "15px",
+                height: "15px",
+                maxWidth: "none",
+                maxHeight: "none",
                 position: "initial",
             },
         },
@@ -611,6 +708,7 @@ export function createDingItem(opts: DingItemOptions): DingItem {
         })
         .sv("100");
     const opacityElP = view("x")
+        .class("pun-no-icon-box")
         .class(concorlClass)
         .class(appNoDragClass)
         .attr({ title: "不透明度" })
@@ -643,6 +741,7 @@ export function createDingItem(opts: DingItemOptions): DingItem {
         })
         .sv("100");
     const sizeEl = view("x")
+        .class("pun-no-icon-box")
         .class(concorlClass)
         .class(appNoDragClass)
         .attr({ title: "大小" })
@@ -704,20 +803,33 @@ export function createDingItem(opts: DingItemOptions): DingItem {
         .class(Class.glassBar)
         .class(Class.hide)
         .style({
-            padding: "4px",
-            gap: "4px",
-            bottom: "4px",
-            borderRadius: "4px",
+            padding: "5px 12px",
+            gap: "6px",
+            bottom: "10px",
+            borderRadius: "999px",
+            fontSize: "12px",
+            fontWeight: "500",
+            lineHeight: "1.3",
             alignItems: "center",
             position: "absolute",
             zIndex: 2,
             left: "50%",
             transform: "translateX(-50%)",
+            whiteSpace: "nowrap",
+            backdropFilter: "blur(28px) saturate(195%)",
+            boxShadow:
+                "0 10px 26px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22)",
         })
         .add([
             ocrTransStateBarText,
             button(iconEl("close"))
                 .attr({ title: "关闭" })
+                .style({
+                    width: "22px",
+                    height: "22px",
+                    padding: "0",
+                    borderRadius: "999px",
+                })
                 .on("click", () => {
                     ocrTransStateBar.class(Class.hide);
                 }),
@@ -815,6 +927,7 @@ export function createDingItem(opts: DingItemOptions): DingItem {
                 return;
             }
             const oldSourceId = liveSourceId;
+            clearLiveTrackListeners();
             if (oldSourceId && !liveReleased) releaseLiveStream(oldSourceId);
             liveStreamPool.delete(source.id);
             if (oldSourceId) liveStreamPool.delete(oldSourceId);
@@ -842,6 +955,7 @@ export function createDingItem(opts: DingItemOptions): DingItem {
             data.url = shot;
             img.el.src = shot;
             data.live = undefined;
+            clearLiveTrackListeners();
             video.srcObject = null;
             video.remove();
             if (liveSourceId && !liveReleased) {
@@ -886,6 +1000,7 @@ export function createDingItem(opts: DingItemOptions): DingItem {
 
     function switchSource(live: LiveDingData, poster: string) {
         if (adjusting) setAdjust(false);
+        clearLiveTrackListeners();
         if (liveSourceId && !liveReleased) releaseLiveStream(liveSourceId);
         if (liveSourceId) liveStreamPool.delete(liveSourceId);
         data.live = live;
@@ -939,12 +1054,24 @@ export function createDingItem(opts: DingItemOptions): DingItem {
             .attr({ title: "归位" })
             .on("click", () => opts.back()),
         button(iconEl("close"))
+            .class(closeBtnClass)
             .attr({ title: "关闭" })
             .on("click", () => opts.close()),
     );
 
+    const toolBarSep = view().style({
+        width: "1px",
+        height: "14px",
+        backgroundColor:
+            "color-mix(in srgb, var(--font-color) 16%, transparent)",
+        marginInline: "3px",
+        borderRadius: "999px",
+        flexShrink: "0",
+        pointerEvents: "none",
+    });
+
     toolBarC.add([
-        spacer(),
+        toolBarSep,
         view()
             .class(Class.transition, toolBarButtonsClass)
             .class(appNoDragClass)
@@ -1040,6 +1167,7 @@ export function createDingItem(opts: DingItemOptions): DingItem {
 
     const destroy = () => {
         destroyed = true;
+        clearLiveTrackListeners();
         resizeObserver?.disconnect();
         video.srcObject = null;
         if (liveSourceId && !liveReleased) {

@@ -1,7 +1,6 @@
 import {
     addClass,
     addStyle,
-    button,
     type ElType,
     image,
     trackPoint,
@@ -88,6 +87,9 @@ function close(id: string) {
 
 function close2(id: string) {
     const item = items.get(id);
+    if (item) {
+        ignoreEl = ignoreEl.filter((e) => e !== item.el.el);
+    }
     item?.destroy();
     item?.el.remove();
     items.delete(id);
@@ -99,12 +101,19 @@ const dockP = store.get("ding_dock");
 
 const dockClassSmall = addClass(
     {
-        height: "40px",
-        width: "12px",
+        height: "44px",
+        width: "10px",
         left: "var(--dock-left)",
         top: "var(--dock-top)",
+        borderRadius: "999px",
+        cursor: "pointer",
     },
-    {},
+    {
+        "&:hover": {
+            backgroundColor: "var(--bar-hover-color)",
+            transform: "scaleY(1.06)",
+        },
+    },
 );
 
 const dockEl = view()
@@ -118,36 +127,56 @@ const dockEl = view()
     .style({
         position: "fixed",
         zIndex: "2",
+        backdropFilter: "blur(28px) saturate(195%)",
+        boxShadow:
+            "0 14px 36px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 1px 0 0 rgba(255, 255, 255, 0.1), inset 0 -1px 0 rgba(0, 0, 0, 0.12)",
     })
-    .class(Class.screenBar)
+    .class(Class.glassBar)
     .class(dockClassSmall);
 
 const dockClassBigLeft = addClass(
     {
-        height: "100%",
-        width: "200px",
-        top: "0",
-        left: "0",
-        borderRadius: "0",
+        height: "calc(100% - 20px)",
+        width: "208px",
+        top: "10px",
+        left: "10px",
+        borderRadius: "18px",
+        cursor: "default",
     },
-    {},
+    {
+        "&:hover": {
+            backgroundColor: "var(--bar-bg)",
+            transform: "none",
+        },
+    },
 );
 
 const dockClassBigRight = addClass(
     {
-        height: "100%",
-        width: "200px",
-        top: "0",
-        left: "calc(100vw - 200px)",
-        borderRadius: "0",
+        height: "calc(100% - 20px)",
+        width: "208px",
+        top: "10px",
+        left: "calc(100vw - 218px)",
+        borderRadius: "18px",
+        cursor: "default",
     },
-    {},
+    {
+        "&:hover": {
+            backgroundColor: "var(--bar-bg)",
+            transform: "none",
+        },
+    },
 );
 
 const dockView = view().style({
     overflowX: "hidden",
     overflowY: "auto",
     width: "100%",
+    height: "100%",
+    padding: "10px",
+    boxSizing: "border-box",
+    flexDirection: "column",
+    gap: "8px",
     display: "none",
 });
 
@@ -166,7 +195,7 @@ function showDock() {
             dockEl.el.classList.remove(dockClassBigLeft);
             dockEl.el.classList.add(dockClassBigRight);
         }
-        dockView.style({ display: "block" });
+        dockView.style({ display: "flex" });
     } else {
         dockEl.el.classList.remove(dockClassBigLeft);
         dockEl.el.classList.remove(dockClassBigRight);
@@ -181,9 +210,14 @@ function dockI() {
         let iIgnore_v = false;
         let iTran_v = -1;
 
-        const dockItem = view();
+        const dockItem = view().style({
+            position: "relative",
+            borderRadius: "10px",
+            overflow: "hidden",
+            flexShrink: "0",
+        });
         const iPhoto = image(getUrl(item.data), "预览")
-            .style({ width: "100%" })
+            .style({ width: "100%", display: "block" })
             .on("click", () => {
                 const div = document.getElementById(id);
                 if (div?.classList.contains(minimizeClass)) {
@@ -225,8 +259,14 @@ function dockI() {
                     .add([iTran, iIgnore, iClose])
                     .style({
                         position: "absolute",
-                        right: "8px",
-                        borderRadius: cssVar("o-padding"),
+                        top: "6px",
+                        right: "6px",
+                        padding: "2px",
+                        gap: "2px",
+                        borderRadius: "999px",
+                        backdropFilter: "blur(24px) saturate(190%)",
+                        boxShadow:
+                            "0 8px 20px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22)",
                     })
                     .class(Class.smallSize, Class.glassBar),
                 iPhoto,
@@ -388,7 +428,7 @@ export function init() {
         body: {
             width: "100vw",
             height: "100vh",
-            "--hover-color": "var(--bar-hover-color) !important;",
+            "--hover-color": "var(--bar-hover-color) !important",
         },
     });
 

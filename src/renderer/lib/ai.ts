@@ -57,63 +57,104 @@ function runAI(
     let streamFun: (text: string, end: boolean) => void = () => {};
 
     const abortController = new AbortController();
-    const { promise, resolve } = Promise.withResolvers<string>();
+    const { promise, resolve, reject } = Promise.withResolvers<string>();
 
-    let url = x.url;
-    if (x.url.replace(/\/$/, "").endsWith("v1/chat/completions")) {
-        url = x.url;
-    } else {
-        url = new URL("chat/completions", x.url).toString();
-    }
-
-    fetch(url, {
-        method: "POST",
-        headers: {
-            authorization: `Bearer ${x.key}`,
-            "content-type": "application/json",
-        },
-        signal: abortController.signal,
-        body: JSON.stringify(m),
-    }).then((res) => {
-        if (!res.body) return;
-        const reader = res.body.getReader();
-        const textDecoder = new TextDecoder();
-        reader.read().then(function readBody(result) {
-            const text = textDecoder
-                .decode(result.value)
-                .split("\n")
-                .map((i) =>
-                    i
-                        .trim()
-                        .replace(/^data:/, "")
-                        .trim(),
-                )
-                .filter((i) => i !== "");
-            for (const i of text) {
-                if (i === "[DONE]") {
-                    abortController.abort();
-                    streamFun(resultText, true);
-                    resolve(resultText);
-                    return;
-                }
-                parse(i);
-            }
-
-            reader.read().then(readBody);
-        });
-    });
     function parse(text: string) {
         let res = "";
         try {
             const data = JSON.parse(text);
             res =
                 data.message?.content ||
-                data.choices[0]?.message?.content ||
-                data.choices[0]?.delta.content;
-        } catch (error) {}
-        resultText += res ?? "";
-        streamFun(resultText, false);
+                data.choices?.[0]?.message?.content ||
+                data.choices?.[0]?.delta?.content ||
+                "";
+        } catch {}
+        if (res) {
+            resultText += res;
+            streamFun(resultText, false);
+        }
     }
+
+    (async () => {
+        try {
+            let url = x.url;
+            if (x.url.replace(/\/$/, "").endsWith("v1/chat/completions")) {
+                url = x.url;
+            } else {
+                url = new URL("chat/completions", x.url).toString();
+            }
+
+            const res = await fetch(url, {
+                method: "POST",
+                headers: {
+                    authorization: `Bearer ${x.key}`,
+                    "content-type": "application/json",
+                },
+                signal: abortController.signal,
+                body: JSON.stringify(m),
+            });
+
+            if (!res.ok) {
+                throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+            }
+
+            if (!res.body) {
+                streamFun(resultText, true);
+                resolve(resultText);
+                return;
+            }
+
+            const reader = res.body.getReader();
+            const textDecoder = new TextDecoder();
+            let lineBuffer = "";
+
+            const handleLine = (rawLine: string): boolean => {
+                const trimmed = rawLine.trim();
+                if (!trimmed) return false;
+                const payload = trimmed.startsWith("data:")
+                    ? trimmed.slice(5).trim()
+                    : trimmed;
+                if (!payload) return false;
+                if (payload === "[DONE]") return true;
+                parse(payload);
+                return false;
+            };
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                lineBuffer += textDecoder.decode(value, { stream: true });
+                const lines = lineBuffer.split(/\r?\n/);
+                lineBuffer = lines.pop() ?? "";
+                for (const line of lines) {
+                    if (handleLine(line)) {
+                        abortController.abort();
+                        streamFun(resultText, true);
+                        resolve(resultText);
+                        return;
+                    }
+                }
+            }
+
+            lineBuffer += textDecoder.decode();
+            if (lineBuffer.trim()) {
+                handleLine(lineBuffer);
+            }
+            streamFun(resultText, true);
+            resolve(resultText);
+        } catch (err) {
+            if (
+                abortController.signal.aborted ||
+                (err instanceof Error && err.name === "AbortError")
+            ) {
+                streamFun(resultText, true);
+                resolve(resultText);
+                return;
+            }
+            streamFun(resultText, true);
+            reject(err);
+        }
+    })();
 
     return {
         text: promise,

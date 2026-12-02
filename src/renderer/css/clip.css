@@ -33,8 +33,15 @@ body {
         opacity 0.16s ease,
         transform 0.22s var(--ease-out-expo);
     padding: 6px;
-    border-radius: 13px;
-    box-shadow: var(--shadow-lg);
+    border-radius: 16px;
+    backdrop-filter: blur(28px) saturate(195%);
+    box-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.28),
+        0 2px 8px rgba(0, 0, 0, 0.14),
+        inset 0 1px 0 var(--glass-highlight),
+        inset 1px 0 0
+        color-mix(in srgb, var(--glass-highlight) 55%, transparent),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.08);
 }
 #center_bar[style*="opacity: 1"] {
     transform: translate(round(-50%, 1px)) scale(1);
@@ -51,7 +58,7 @@ body {
 #save_type > div:nth-child(1) {
     text-align: center;
     line-height: 2.1rem;
-    border-radius: 8px;
+    border-radius: 10px;
     font-size: 13px;
     font-weight: 500;
     transition: var(--transition);
@@ -78,29 +85,16 @@ body {
     animation: punPopoverIn 0.22s var(--ease-out-expo);
     padding: 18px 20px;
     border-radius: 26px;
-    background: rgba(255, 255, 255, 0.24) !important;
+    background: rgba(255, 255, 255, 0.72) !important;
     backdrop-filter: blur(34px) saturate(210%) !important;
-    border: 1px solid rgba(255, 255, 255, 0.45) !important;
+    border: 1px solid rgba(255, 255, 255, 0.62) !important;
     box-shadow:
-        0 24px 56px rgba(0, 0, 0, 0.3),
-        inset 0 1px 0 rgba(255, 255, 255, 0.85),
-        inset 1px 0 0 rgba(255, 255, 255, 0.4),
-        inset 0 -1px 0 rgba(15, 23, 42, 0.12) !important;
-    color: #090d16;
-    text-shadow: 0 1px 2px rgba(255, 255, 255, 0.55);
-}
-@media (prefers-color-scheme: dark) {
-    #hotkeys_tip {
-        background: rgba(20, 24, 34, 0.42) !important;
-        border: 1px solid rgba(255, 255, 255, 0.22) !important;
-        box-shadow:
-            0 24px 60px rgba(0, 0, 0, 0.52),
-            inset 0 1px 0 rgba(255, 255, 255, 0.36),
-            inset 1px 0 0 rgba(255, 255, 255, 0.18),
-            inset 0 -1px 0 rgba(0, 0, 0, 0.32) !important;
-        color: #ffffff;
-        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.48);
-    }
+        0 24px 56px rgba(0, 0, 0, 0.26),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        inset 1px 0 0 rgba(255, 255, 255, 0.5),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.08) !important;
+    color: #0a0a0c;
+    text-shadow: 0 1px 2px rgba(255, 255, 255, 0.5);
 }
 #hotkeys_tip > p {
     font-size: 12px;
@@ -124,7 +118,7 @@ body {
     font-weight: 500;
     transition: background-color var(--duration-fast) ease;
     &:hover {
-        background-color: rgba(255, 255, 255, 0.16);
+        background-color: rgba(0, 0, 0, 0.05);
     }
 }
 #hotkeys_tip > div > :first-child {
@@ -136,9 +130,32 @@ body {
     font-weight: 600;
     padding: 2px 10px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.16);
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    background: rgba(0, 0, 0, 0.06);
+    border: 1px solid rgba(0, 0, 0, 0.14);
+    color: #0a0a0c;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+@media (prefers-color-scheme: dark) {
+    #hotkeys_tip {
+        background: rgba(20, 20, 22, 0.68) !important;
+        border: 1px solid rgba(255, 255, 255, 0.22) !important;
+        box-shadow:
+            0 24px 60px rgba(0, 0, 0, 0.52),
+            inset 0 1px 0 rgba(255, 255, 255, 0.34),
+            inset 1px 0 0 rgba(255, 255, 255, 0.16),
+            inset 0 -1px 0 rgba(0, 0, 0, 0.34) !important;
+        color: #ffffff;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.48);
+    }
+    #hotkeys_tip > div:hover {
+        background-color: rgba(255, 255, 255, 0.12);
+    }
+    #hotkeys_tip > div > :not(:first-child) {
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.26);
+        color: #ffffff;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
 }
 
 body input {
@@ -164,9 +181,12 @@ body input {
     overflow: visible;
     backdrop-filter: blur(28px) saturate(195%);
     box-shadow:
-        0 14px 36px rgba(2, 6, 23, 0.34),
-        0 2px 8px rgba(2, 6, 23, 0.18),
-        inset 0 1px 0 var(--glass-highlight);
+        0 14px 36px rgba(0, 0, 0, 0.28),
+        0 2px 8px rgba(0, 0, 0, 0.14),
+        inset 0 1px 0 var(--glass-highlight),
+        inset 1px 0 0
+        color-mix(in srgb, var(--glass-highlight) 55%, transparent),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.08);
     transition:
         opacity 0.18s ease,
         transform 0.22s var(--ease-out-expo);
@@ -316,7 +336,7 @@ body input {
     bottom: 3px;
     top: auto;
     border-radius: 999px;
-    overflow: hidden;
+    overflow: visible;
     background-color: color-mix(in srgb, var(--font-color) 42%, transparent);
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--bar-bg0) 65%, transparent);
     opacity: 0.65;
@@ -324,6 +344,11 @@ body input {
         opacity 0.15s ease,
         transform 0.18s var(--ease-spring),
         background-color 0.15s ease;
+    &::after {
+        content: "";
+        position: absolute;
+        inset: -5px;
+    }
     &:hover {
         opacity: 1;
         background-color: var(--emphasis-color);
@@ -336,9 +361,13 @@ body input {
     backdrop-filter: blur(30px) saturate(200%);
     border: 1px solid var(--glass-border);
     box-shadow:
-        0 18px 42px rgba(2, 6, 23, 0.36),
-        inset 0 1px 0 var(--glass-highlight);
-    border-radius: 16px;
+        0 18px 42px rgba(0, 0, 0, 0.28),
+        0 2px 8px rgba(0, 0, 0, 0.14),
+        inset 0 1px 0 var(--glass-highlight),
+        inset 1px 0 0
+        color-mix(in srgb, var(--glass-highlight) 55%, transparent),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+    border-radius: 18px;
     padding: 5px;
     min-width: 120px;
     animation: punPopoverIn 0.2s cubic-bezier(0.22, 1.18, 0.36, 1);
@@ -416,9 +445,12 @@ body input {
     border-radius: 999px;
     backdrop-filter: blur(28px) saturate(195%);
     box-shadow:
-        0 14px 36px rgba(2, 6, 23, 0.34),
-        0 2px 8px rgba(2, 6, 23, 0.18),
-        inset 0 1px 0 var(--glass-highlight);
+        0 14px 36px rgba(0, 0, 0, 0.28),
+        0 2px 8px rgba(0, 0, 0, 0.14),
+        inset 0 1px 0 var(--glass-highlight),
+        inset 1px 0 0
+        color-mix(in srgb, var(--glass-highlight) 55%, transparent),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.08);
 }
 #draw_main > div,
 .draw_items > div {
@@ -453,7 +485,15 @@ body input {
     position: absolute;
     top: 0;
     padding: 5px;
-    border-radius: 12px;
+    border-radius: 18px;
+    backdrop-filter: blur(28px) saturate(195%);
+    box-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.28),
+        0 2px 8px rgba(0, 0, 0, 0.14),
+        inset 0 1px 0 var(--glass-highlight),
+        inset 1px 0 0
+        color-mix(in srgb, var(--glass-highlight) 55%, transparent),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.08);
     transform: translateY(0) scale(1);
     transition:
         opacity 0.18s ease,
@@ -569,15 +609,17 @@ body input {
     max-width: 380px;
     overflow: hidden;
     text-overflow: ellipsis;
-    padding: 4px 10px;
-    border-radius: 8px;
-    background: rgba(15, 23, 42, 0.88);
-    backdrop-filter: blur(14px) saturate(160%);
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: rgba(18, 18, 20, 0.78);
+    backdrop-filter: blur(22px) saturate(185%);
+    border: 1px solid rgba(255, 255, 255, 0.18);
     box-shadow:
-        0 6px 18px rgba(0, 0, 0, 0.3),
-        inset 0 1px 0 rgba(255, 255, 255, 0.12);
-    color: #f8fafc;
+        0 8px 22px rgba(0, 0, 0, 0.3),
+        inset 0 1px 0 rgba(255, 255, 255, 0.24),
+        inset 1px 0 0 rgba(255, 255, 255, 0.1),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.26);
+    color: #ffffff;
     font-family: var(--monospace);
     font-variant-numeric: tabular-nums;
     font-size: 11.5px;
@@ -717,9 +759,14 @@ body input {
     pointer-events: none;
     left: 0;
     top: 0;
+    backdrop-filter: blur(28px) saturate(195%);
     box-shadow:
-        0 14px 34px rgba(2, 6, 23, 0.34),
-        inset 0 1px 0 var(--glass-highlight);
+        0 14px 34px rgba(0, 0, 0, 0.28),
+        0 2px 8px rgba(0, 0, 0, 0.14),
+        inset 0 1px 0 var(--glass-highlight),
+        inset 1px 0 0
+        color-mix(in srgb, var(--glass-highlight) 55%, transparent),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.08);
 }
 .mouse_bar_hide {
     transition: opacity 0.16s ease;
@@ -759,17 +806,19 @@ body input {
         45deg,
         rgba(255, 255, 255, 0.85),
         rgba(255, 255, 255, 0.85) 2px,
-        rgba(15, 23, 42, 0.7) 4px
+        rgba(0, 0, 0, 0.7) 4px
     );
 }
 #clip_xy {
     font-family: var(--monospace);
+    font-variant-numeric: tabular-nums;
     font-size: 11.5px;
     cursor: copy;
     width: 100%;
 }
 #clip_copy {
     font-family: var(--monospace);
+    font-variant-numeric: tabular-nums;
     font-size: 11.5px;
     width: 100%;
     transition: var(--transition);
@@ -814,6 +863,14 @@ body input {
     font-weight: 500;
     letter-spacing: 0.01em;
     opacity: 0;
+    backdrop-filter: blur(28px) saturate(195%);
+    box-shadow:
+        0 10px 26px rgba(0, 0, 0, 0.24),
+        0 2px 6px rgba(0, 0, 0, 0.12),
+        inset 0 1px 0 var(--glass-highlight),
+        inset 1px 0 0
+        color-mix(in srgb, var(--glass-highlight) 55%, transparent),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.08);
     transition:
         opacity 0.16s ease,
         border-color 0.16s ease,
@@ -822,7 +879,8 @@ body input {
 #clip_wh:focus-within {
     border-color: var(--emphasis-color);
     box-shadow:
-        var(--shadow-lg),
+        0 10px 26px rgba(0, 0, 0, 0.24),
+        inset 0 1px 0 var(--glass-highlight),
         0 0 0 2px var(--accent-soft);
 }
 #clip_wh > div {
@@ -834,6 +892,7 @@ body input {
     border: none;
     cursor: text;
     font-family: var(--monospace);
+    font-variant-numeric: tabular-nums;
     font-size: 12px;
     font-weight: 500;
     height: auto;
@@ -930,8 +989,12 @@ body input {
     border-radius: 20px;
     backdrop-filter: blur(30px) saturate(200%);
     box-shadow:
-        0 20px 48px rgba(2, 6, 23, 0.38),
-        inset 0 1px 0 var(--glass-highlight);
+        0 20px 48px rgba(0, 0, 0, 0.32),
+        0 2px 8px rgba(0, 0, 0, 0.14),
+        inset 0 1px 0 var(--glass-highlight),
+        inset 1px 0 0
+        color-mix(in srgb, var(--glass-highlight) 55%, transparent),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.08);
     animation: punPopoverIn 0.2s cubic-bezier(0.22, 1.18, 0.36, 1);
 }
 #element_bar_header {
@@ -1496,7 +1559,14 @@ body input {
     gap: 6px;
     padding: 6px 10px;
     border-radius: 999px;
-    box-shadow: var(--shadow-lg);
+    backdrop-filter: blur(28px) saturate(195%);
+    box-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.28),
+        0 2px 8px rgba(0, 0, 0, 0.14),
+        inset 0 1px 0 var(--glass-highlight),
+        inset 1px 0 0
+        color-mix(in srgb, var(--glass-highlight) 55%, transparent),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.08);
     font-size: 12.5px;
     color: var(--font-color);
     user-select: none;
@@ -1552,14 +1622,21 @@ body input {
 }
 #clip_inline_bar .inline-lang-select {
     height: 26px;
-    padding: 0 6px;
-    border-radius: 7px;
+    padding: 0 10px;
+    border-radius: 999px;
     border: 1px solid var(--border-color);
-    background: var(--bg);
+    background: color-mix(in srgb, var(--font-color) 6%, transparent);
+    backdrop-filter: blur(16px) saturate(180%);
     color: var(--font-color);
     font-size: 12px;
     outline: none;
     cursor: pointer;
+    transition:
+        background-color 0.14s ease,
+        border-color 0.14s ease;
+}
+#clip_inline_bar .inline-lang-select:hover {
+    background: var(--hover-color);
 }
 #clip_inline_bar .inline-spinner {
     width: 14px;
@@ -1587,7 +1664,14 @@ body input {
     font-size: 12.5px;
     font-weight: 500;
     color: var(--font-color);
-    box-shadow: var(--shadow-lg);
+    backdrop-filter: blur(28px) saturate(195%);
+    box-shadow:
+        0 14px 34px rgba(0, 0, 0, 0.28),
+        0 2px 8px rgba(0, 0, 0, 0.14),
+        inset 0 1px 0 var(--glass-highlight),
+        inset 1px 0 0
+        color-mix(in srgb, var(--glass-highlight) 55%, transparent),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.08);
     pointer-events: none;
     opacity: 0;
     transition:
@@ -1597,4 +1681,10 @@ body input {
 #clip_inline_toast.show {
     opacity: 1;
     transform: translateX(-50%) translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .inline-scan-beam::after {
+        display: none;
+    }
 }

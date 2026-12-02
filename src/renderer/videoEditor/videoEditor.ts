@@ -2695,59 +2695,68 @@ async function saveGif(op?: { dither: "floyd-steinberg" | "none" }) {
                     : data;
             const index = applyPalette(d, _palette);
             gif.writeFrame(index, width, height, {
-                palette: frame.timestamp === 0 ? _palette : undefined,
+                palette: i === 0 ? _palette : undefined,
                 delay: delayMap.get(frame.timestamp),
             });
             i++;
-            gifProgress.sv(i / transformCs.length);
+            gifProgress.sv(i / Math.max(1, transformCs.length));
         },
         error: (e) => console.error("Decode error:", e),
     });
 
     const gifProgress = progressEl().addInto(transformLogEl);
 
-    // 取10帧生成调色板
-    let paletteCanvas: OffscreenCanvas | undefined;
-    let top = 0;
-    const d = Math.floor(transformCs.length / 10);
-    for (const [id] of transformCs.entries()) {
-        if (id % d === 0) {
-            // 统一内容获取：渲染中的帧等完成（导出被新编辑取代时也安全）
-            const i = await fetchFrame(exportFrameGet, id);
-            if (i) {
-                const nC = new OffscreenCanvas(i.width, top + i.height);
-                if (paletteCanvas)
-                    nC.getContext("2d")?.drawImage(paletteCanvas, 0, 0);
-                nC.getContext("2d")?.drawImage(i, 0, top);
-                top += i.height;
-                paletteCanvas = nC;
+    try {
+        // 取10帧生成调色板
+        let paletteCanvas: OffscreenCanvas | undefined;
+        let top = 0;
+        const d = Math.max(1, Math.floor(transformCs.length / 10));
+        for (const [id] of transformCs.entries()) {
+            if (id % d === 0) {
+                // 统一内容获取：渲染中的帧等完成（导出被新编辑取代时也安全）
+                const i = await fetchFrame(exportFrameGet, id);
+                if (i) {
+                    const nC = new OffscreenCanvas(i.width, top + i.height);
+                    if (paletteCanvas)
+                        nC.getContext("2d")?.drawImage(paletteCanvas, 0, 0);
+                    nC.getContext("2d")?.drawImage(i, 0, top);
+                    top += i.height;
+                    paletteCanvas = nC;
+                }
             }
         }
+        if (paletteCanvas) {
+            const ctx = paletteCanvas.getContext("2d")!;
+            palette = quantize(
+                ctx.getImageData(
+                    0,
+                    0,
+                    paletteCanvas.width,
+                    paletteCanvas.height,
+                ).data,
+                256,
+            );
+        }
+
+        decoder.configure(decoderVideoConfig);
+        for (const [_, chunk] of transformCs.entries()) {
+            if (chunk.type === "key") await decoder.flush();
+            decoder.decode(chunk);
+        }
+
+        await decoder.flush();
+        decoder.close();
+        gif.finish();
+        const bytes = gif.bytes();
+        fs.writeFileSync(exportPath, Buffer.from(bytes));
+
+        renderSend("ok_save", [exportPath]);
+    } catch (e) {
+        console.error("GIF 导出失败", e);
+    } finally {
+        if (decoder.state !== "closed") decoder.close();
+        gifProgress.remove();
     }
-    if (paletteCanvas) {
-        const ctx = paletteCanvas.getContext("2d")!;
-        palette = quantize(
-            ctx.getImageData(0, 0, paletteCanvas.width, paletteCanvas.height)
-                .data,
-            256,
-        );
-    }
-
-    decoder.configure(decoderVideoConfig);
-    for (const [_, chunk] of transformCs.entries()) {
-        if (chunk.type === "key") await decoder.flush();
-        decoder.decode(chunk);
-    }
-
-    await decoder.flush();
-    decoder.close();
-    gif.finish();
-    const bytes = gif.bytes();
-    fs.writeFileSync(exportPath, Buffer.from(bytes));
-
-    gifProgress.remove();
-
-    renderSend("ok_save", [exportPath]);
 }
 
 async function saveApng() {
@@ -2764,54 +2773,61 @@ async function saveApng() {
     let processed = 0;
     const progress = progressEl().addInto(transformLogEl);
 
-    await forEachExportFrame(
-        (canvas, timestamp) => {
-            lastTimestamp = timestamp;
-            const data = canvas
-                .getContext("2d")!
-                .getImageData(0, 0, outputV.width, outputV.height).data;
-            const diff = prev ? diffMask(prev, data, 0) : null;
-            if (prev && !diff) return;
-            const rect: MaskRect = diff ?? {
-                x: 0,
-                y: 0,
-                w: outputV.width,
-                h: outputV.height,
-                mask: new Uint8Array(outputV.width * outputV.height).fill(255),
-            };
-            const idat = encodePngIdat(
-                cropWithMask(data, rect, true),
-                rect.w,
-                rect.h,
-            );
-            pushTimedFrame(
-                frames,
-                {
-                    idat,
-                    w: rect.w,
-                    h: rect.h,
-                    x: rect.x,
-                    y: rect.y,
-                    delayMs: frameIntervalMs,
-                    blend: frames.length ? 1 : 0,
-                },
-                timestamp,
-                frameIntervalMs,
-            );
-            prev = data;
-        },
-        () => progress.sv(++processed / transformCs.length),
-    );
+    try {
+        await forEachExportFrame(
+            (canvas, timestamp) => {
+                lastTimestamp = timestamp;
+                const data = canvas
+                    .getContext("2d")!
+                    .getImageData(0, 0, outputV.width, outputV.height).data;
+                const diff = prev ? diffMask(prev, data, 0) : null;
+                if (prev && !diff) return;
+                const rect: MaskRect = diff ?? {
+                    x: 0,
+                    y: 0,
+                    w: outputV.width,
+                    h: outputV.height,
+                    mask: new Uint8Array(outputV.width * outputV.height).fill(
+                        255,
+                    ),
+                };
+                const idat = encodePngIdat(
+                    cropWithMask(data, rect, true),
+                    rect.w,
+                    rect.h,
+                );
+                pushTimedFrame(
+                    frames,
+                    {
+                        idat,
+                        w: rect.w,
+                        h: rect.h,
+                        x: rect.x,
+                        y: rect.y,
+                        delayMs: frameIntervalMs,
+                        blend: frames.length ? 1 : 0,
+                    },
+                    timestamp,
+                    frameIntervalMs,
+                );
+                prev = data;
+            },
+            () => progress.sv(++processed / transformCs.length),
+        );
 
-    finishTimedFrames(frames, lastTimestamp, frameIntervalMs);
-    const bytes = muxApng({
-        width: outputV.width,
-        height: outputV.height,
-        frames,
-    });
-    fs.writeFileSync(exportPath, Buffer.from(bytes));
-    progress.remove();
-    renderSend("ok_save", [exportPath]);
+        finishTimedFrames(frames, lastTimestamp, frameIntervalMs);
+        const bytes = muxApng({
+            width: outputV.width,
+            height: outputV.height,
+            frames,
+        });
+        fs.writeFileSync(exportPath, Buffer.from(bytes));
+        renderSend("ok_save", [exportPath]);
+    } catch (e) {
+        console.error("APNG 导出失败", e);
+    } finally {
+        progress.remove();
+    }
 }
 
 async function saveWebp() {
@@ -2830,78 +2846,86 @@ async function saveWebp() {
     let processed = 0;
     const progress = progressEl().addInto(transformLogEl);
 
-    await forEachExportFrame(
-        async (canvas, timestamp) => {
-            lastTimestamp = timestamp;
-            const data = canvas
-                .getContext("2d")!
-                .getImageData(0, 0, outputV.width, outputV.height).data;
-            let rect = refData ? diffMask(refData, data, 2) : null;
-            if (refData && !rect) return;
-            if (!rect)
-                rect = {
-                    x: 0,
-                    y: 0,
-                    w: outputV.width,
-                    h: outputV.height,
-                    mask: new Uint8Array(outputV.width * outputV.height).fill(
-                        255,
-                    ),
-                };
-            rect = alignEven(rect);
-            const cropped = cropWithMask(data, rect, false);
-            const small = new OffscreenCanvas(rect.w, rect.h);
-            small
-                .getContext("2d")!
-                .putImageData(new ImageData(cropped, rect.w, rect.h), 0, 0);
-            const blob = await small.convertToBlob({
-                type: "image/webp",
-                quality: 1,
-            });
-            pushTimedFrame(
-                frames,
-                {
-                    webp: new Uint8Array(await blob.arrayBuffer()),
-                    w: rect.w,
-                    h: rect.h,
-                    x: rect.x,
-                    y: rect.y,
-                    delayMs: frameIntervalMs,
-                    blend: frames.length ? 1 : 0,
-                },
-                timestamp,
-                frameIntervalMs,
-            );
+    try {
+        await forEachExportFrame(
+            async (canvas, timestamp) => {
+                lastTimestamp = timestamp;
+                const data = canvas
+                    .getContext("2d")!
+                    .getImageData(0, 0, outputV.width, outputV.height).data;
+                let rect = refData ? diffMask(refData, data, 2) : null;
+                if (refData && !rect) return;
+                if (!rect)
+                    rect = {
+                        x: 0,
+                        y: 0,
+                        w: outputV.width,
+                        h: outputV.height,
+                        mask: new Uint8Array(
+                            outputV.width * outputV.height,
+                        ).fill(255),
+                    };
+                rect = alignEven(rect);
+                const cropped = cropWithMask(data, rect, false);
+                const small = new OffscreenCanvas(rect.w, rect.h);
+                small
+                    .getContext("2d")!
+                    .putImageData(new ImageData(cropped, rect.w, rect.h), 0, 0);
+                const blob = await small.convertToBlob({
+                    type: "image/webp",
+                    quality: 1,
+                });
+                pushTimedFrame(
+                    frames,
+                    {
+                        webp: new Uint8Array(await blob.arrayBuffer()),
+                        w: rect.w,
+                        h: rect.h,
+                        x: rect.x,
+                        y: rect.y,
+                        delayMs: frameIntervalMs,
+                        blend: frames.length ? 1 : 0,
+                    },
+                    timestamp,
+                    frameIntervalMs,
+                );
 
-            // 参考帧必须用解码后的结果，否则有损编码的差异会在下一帧形成接缝
-            const bmp = await createImageBitmap(blob);
-            if (!refCanvas) {
-                refCanvas = new OffscreenCanvas(outputV.width, outputV.height);
-                refCtx = refCanvas.getContext("2d", {
-                    willReadFrequently: true,
-                })!;
-            }
-            refCtx!.drawImage(bmp, rect.x, rect.y);
-            bmp.close();
-            refData = refCtx!.getImageData(
-                0,
-                0,
-                outputV.width,
-                outputV.height,
-            ).data;
-        },
-        () => progress.sv(++processed / transformCs.length),
-    );
+                // 参考帧必须用解码后的结果，否则有损编码的差异会在下一帧形成接缝
+                const bmp = await createImageBitmap(blob);
+                if (!refCanvas) {
+                    refCanvas = new OffscreenCanvas(
+                        outputV.width,
+                        outputV.height,
+                    );
+                    refCtx = refCanvas.getContext("2d", {
+                        willReadFrequently: true,
+                    })!;
+                }
+                refCtx!.drawImage(bmp, rect.x, rect.y);
+                bmp.close();
+                refData = refCtx!.getImageData(
+                    0,
+                    0,
+                    outputV.width,
+                    outputV.height,
+                ).data;
+            },
+            () => progress.sv(++processed / transformCs.length),
+        );
 
-    finishTimedFrames(frames, lastTimestamp, frameIntervalMs);
-    const bytes = muxWebp({
-        width: outputV.width,
-        height: outputV.height,
-        frames,
-    });
-    fs.writeFileSync(exportPath, Buffer.from(bytes));
-    progress.remove();
-    renderSend("ok_save", [exportPath]);
+        finishTimedFrames(frames, lastTimestamp, frameIntervalMs);
+        const bytes = muxWebp({
+            width: outputV.width,
+            height: outputV.height,
+            frames,
+        });
+        fs.writeFileSync(exportPath, Buffer.from(bytes));
+        renderSend("ok_save", [exportPath]);
+    } catch (e) {
+        console.error("WebP 导出失败", e);
+    } finally {
+        progress.remove();
+    }
 }
 
 /** AVIF 直接封装已编码的 AV1 帧，不重新解码 */
@@ -2954,45 +2978,49 @@ async function saveWebm(op: { codec: "vp8" | "vp9" | "av1" }) {
 
     await waitProcessing({ codec: op.codec });
 
-    const output = new Output({
-        format: new WebMOutputFormat({
-            appendOnly: false,
-        }),
-        target: new BufferTarget(),
-    });
-
-    const videoSource = new EncodedVideoPacketSource(op.codec);
-    output.addVideoTrack(videoSource, {
-        frameRate: srcRate,
-    });
-
-    const audioSource = await createAudioSource(output.format);
-    if (audioSource) output.addAudioTrack(audioSource);
-
-    await output.start();
-
-    for (const [_, chunk] of transformCs.entries()) {
-        await videoSource.add(EncodedPacket.fromEncodedChunk(chunk), {
-            decoderConfig: {
-                ...decoderVideoConfig,
-                codedWidth: outputV.width,
-                codedHeight: outputV.height,
-            },
+    try {
+        const output = new Output({
+            format: new WebMOutputFormat({
+                appendOnly: false,
+            }),
+            target: new BufferTarget(),
         });
-    }
-    if (audioSource && transAudio) {
-        await audioSource.add(transAudio);
-    } else if (srcAudio) {
-        tipNoAudio();
-    }
-    await output.finalize();
-    const { buffer } = output.target;
-    if (buffer) {
-        fs.writeFileSync(exportPath, Buffer.from(buffer)); // todo stream
-        console.log("saved webm");
-        renderSend("ok_save", [exportPath, true]);
-    } else {
-        // todo
+
+        const videoSource = new EncodedVideoPacketSource(op.codec);
+        output.addVideoTrack(videoSource, {
+            frameRate: srcRate,
+        });
+
+        const audioSource = await createAudioSource(output.format);
+        if (audioSource) output.addAudioTrack(audioSource);
+
+        await output.start();
+
+        for (const [_, chunk] of transformCs.entries()) {
+            await videoSource.add(EncodedPacket.fromEncodedChunk(chunk), {
+                decoderConfig: {
+                    ...decoderVideoConfig,
+                    codedWidth: outputV.width,
+                    codedHeight: outputV.height,
+                },
+            });
+        }
+        if (audioSource && transAudio) {
+            await audioSource.add(transAudio);
+        } else if (srcAudio) {
+            tipNoAudio();
+        }
+        await output.finalize();
+        const { buffer } = output.target;
+        if (buffer) {
+            fs.writeFileSync(exportPath, Buffer.from(buffer)); // todo stream
+            console.log("saved webm");
+            renderSend("ok_save", [exportPath, true]);
+        } else {
+            // todo
+        }
+    } catch (e) {
+        console.error("WebM 导出失败", e);
     }
 }
 
@@ -3050,17 +3078,15 @@ async function saveMp4(op: { codec: "avc" | "vp9" | "av1" }) {
     if (!exportPath) return;
 
     if (!(await waitProcessing({ codec: op.codec }))) return;
-    let bytes: Uint8Array | null;
     try {
-        bytes = await encodeMp4({ codec: op.codec, audio: true });
+        const bytes = await encodeMp4({ codec: op.codec, audio: true });
+        if (!bytes) return;
+        fs.writeFileSync(exportPath, Buffer.from(bytes)); // todo stream
+        console.log("saved mp4");
+        renderSend("ok_save", [exportPath, true]);
     } catch (e) {
         console.error("MP4 导出失败", e);
-        return;
     }
-    if (!bytes) return;
-    fs.writeFileSync(exportPath, Buffer.from(bytes)); // todo stream
-    console.log("saved mp4");
-    renderSend("ok_save", [exportPath, true]);
 }
 
 function iconEl(src: IconType) {

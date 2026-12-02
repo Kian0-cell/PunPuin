@@ -25,7 +25,7 @@ nav {
 }
 
 nav > button {
-    border-radius: 9px;
+    border-radius: 999px;
     height: var(--title-bar) !important;
     width: var(--title-bar) !important;
     display: flex;
@@ -33,18 +33,28 @@ nav > button {
     justify-content: center;
     -webkit-app-region: no-drag;
     background-color: var(--surface-glass);
-    border: 1px solid var(--border-subtle);
+    backdrop-filter: blur(18px) saturate(180%);
+    border: 1px solid var(--glass-border);
+    box-shadow:
+        var(--shadow-sm),
+        inset 0 1px 0 var(--glass-highlight);
     outline: none !important;
     transition:
         background-color var(--transition),
         border-color var(--transition),
-        transform var(--transition),
+        transform 0.22s var(--ease-spring),
         box-shadow var(--transition);
 }
 nav > button:hover {
     background-color: var(--hover-color);
-    border-color: color-mix(in srgb, var(--emphasis-color) 35%, transparent);
+    border-color: color-mix(in srgb, var(--font-color) 22%, transparent);
+    box-shadow:
+        var(--shadow),
+        inset 0 1px 0 var(--glass-highlight);
     transform: translateY(-1px);
+}
+nav > button:active {
+    transform: scale(0.92) translateZ(0);
 }
 nav > button > .icon {
     height: calc(var(--title-bar) * 0.62);
@@ -52,14 +62,20 @@ nav > button > .icon {
 }
 
 body .hover_b {
-    background-color: var(--accent-soft) !important;
+    background-color: color-mix(
+        in srgb,
+        var(--font-color) 11%,
+        var(--surface-glass)
+    ) !important;
     border-color: color-mix(
         in srgb,
-        var(--emphasis-color) 36%,
+        var(--font-color) 28%,
         transparent
     ) !important;
-    box-shadow: 0 2px 8px
-        color-mix(in srgb, var(--emphasis-color) 16%, transparent);
+    box-shadow:
+        var(--shadow-sm),
+        inset 0 1px 0 var(--glass-highlight),
+        inset 0 0 0 1px color-mix(in srgb, var(--font-color) 8%, transparent);
 }
 
 #edit {
@@ -97,10 +113,10 @@ body .hover_b {
         background-color var(--transition);
     display: flex;
     flex: 1;
-    border-radius: 16px;
-    border: 1px solid var(--border-subtle);
+    border-radius: 18px;
+    border: 1px solid var(--glass-border);
     background: var(--surface-glass);
-    backdrop-filter: blur(16px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(180%);
     box-shadow:
         var(--shadow-sm),
         inset 0 1px 0 var(--glass-highlight);
@@ -113,15 +129,16 @@ body .hover_b {
     overflow: hidden;
 }
 #text_out:focus-within {
-    border-color: color-mix(in srgb, var(--emphasis-color) 46%, transparent);
+    border-color: color-mix(in srgb, var(--font-color) 28%, transparent);
     box-shadow:
-        var(--shadow-sm),
-        0 0 0 3px var(--accent-soft);
+        var(--shadow),
+        inset 0 1px 0 var(--glass-highlight),
+        0 0 0 3px color-mix(in srgb, var(--font-color) 8%, transparent);
 }
 #line_num {
     margin: 0 8px;
     text-align: end;
-    opacity: 0.3;
+    opacity: 0.5;
     cursor: default;
     user-select: none;
     position: relative;
@@ -132,7 +149,7 @@ body .hover_b {
     font-family: var(--monospace);
 }
 #main_text {
-    overflow: overlay;
+    overflow: auto;
     width: 100%;
     height: 100%;
     position: relative;
@@ -184,7 +201,7 @@ body .hover_b {
 
 #history_list {
     transition: var(--transition);
-    overflow-y: overlay;
+    overflow-y: auto;
     text-align: center;
     max-height: 80vh;
     background-color: var(--bg);
@@ -192,45 +209,64 @@ body .hover_b {
 }
 #history_list > div {
     margin: 0 0 12px 0;
-    border-radius: 12px;
-    border: 1px solid var(--border-subtle);
-    box-shadow: var(--shadow-sm);
+    border-radius: 18px;
+    border: 1px solid var(--glass-border);
+    background-color: var(--surface-glass);
+    backdrop-filter: blur(18px) saturate(180%);
+    box-shadow:
+        var(--shadow-sm),
+        inset 0 1px 0 var(--glass-highlight);
     overflow: hidden;
-    background-color: var(--surface);
-    transition: var(--transition);
+    transition:
+        border-color var(--transition),
+        box-shadow var(--transition),
+        transform 0.24s var(--ease-spring),
+        background-color var(--transition);
 }
 #history_list > div:hover {
-    border-color: color-mix(
-        in srgb,
-        var(--emphasis-color) 32%,
-        var(--border-color)
-    );
-    box-shadow: var(--shadow);
+    border-color: color-mix(in srgb, var(--font-color) 24%, transparent);
+    box-shadow:
+        var(--shadow),
+        inset 0 1px 0 var(--glass-highlight);
     transform: translateY(-2px);
 }
 .history_title {
-    height: 28px;
-    padding: 4px 8px;
+    height: 30px;
+    padding: 4px 10px;
     display: flex;
     align-items: center;
     justify-content: flex-end;
     border-bottom: 1px solid var(--border-subtle);
 }
 .history_title > button {
-    height: 20px !important;
-    width: 20px !important;
+    height: 22px !important;
+    width: 22px !important;
     padding: 0;
     margin-left: 4px;
-    background-color: var(--surface-2);
+    background-color: var(--surface-glass);
+    border: 1px solid var(--border-subtle);
+    outline: none !important;
+    box-shadow: inset 0 1px 0 var(--glass-highlight);
     font-size: 14px;
-    transition: var(--transition);
-    border-radius: 999px;
+    transition:
+        background-color var(--transition),
+        border-color var(--transition),
+        transform 0.2s var(--ease-spring);
+    border-radius: 999px !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 .history_title > button > .icon {
-    width: 14px;
+    width: 13px;
+    height: 13px;
 }
 .history_title > button:hover {
     background-color: rgba(239, 68, 68, 0.16);
+    border-color: rgba(239, 68, 68, 0.32);
+}
+.history_title > button:active {
+    transform: scale(0.9) translateZ(0);
 }
 .history_title > button:hover > .icon {
     filter: none;
@@ -243,14 +279,14 @@ body .hover_b {
 #edit_b {
     position: absolute;
     z-index: 3;
-    border-radius: 12px;
+    border-radius: 999px;
     border: 1px solid var(--glass-border);
-    backdrop-filter: var(--blur) saturate(185%);
+    backdrop-filter: blur(22px) saturate(185%);
     box-shadow:
         var(--shadow-lg),
         inset 0 1px 0 var(--glass-highlight);
-    padding: 3px;
-    gap: 2px;
+    padding: 4px;
+    gap: 3px;
     font-size: 5px;
     overflow: hidden;
     cursor: pointer;
@@ -258,8 +294,8 @@ body .hover_b {
     display: flex;
     top: 0;
     transition:
-        opacity 0.16s ease,
-        transform 0.2s var(--ease-out-expo);
+        opacity 0.18s var(--ease-out-expo),
+        transform 0.24s var(--ease-spring);
 }
 .edit_h {
     opacity: 0;
@@ -274,16 +310,23 @@ body .hover_b {
 #edit_b > div {
     height: 30px;
     width: 30px;
-    border-radius: 8px;
+    border-radius: 999px;
     overflow: hidden;
     font-size: 30px;
     position: relative;
-    transition: var(--transition);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition:
+        background-color var(--transition),
+        box-shadow var(--transition),
+        transform 0.2s var(--ease-spring);
     &:hover {
         background-color: var(--bar-hover-color);
+        box-shadow: inset 0 1px 0 var(--glass-highlight);
     }
     &:active {
-        transform: var(--button-active);
+        transform: scale(0.9) translateZ(0);
     }
 }
 
@@ -297,19 +340,28 @@ body .hover_b {
 }
 
 ::highlight(img-highlight) {
-    background-color: #78a9fd99;
+    background-color: color-mix(in srgb, var(--font-color) 20%, transparent);
 }
 
 #find {
     position: absolute;
     background-color: var(--bar-bg);
-    backdrop-filter: var(--blur) saturate(170%);
+    backdrop-filter: blur(22px) saturate(185%);
     border: 1px solid var(--glass-border);
-    border-radius: 12px;
-    box-shadow: var(--shadow-lg);
-    transition: var(--transition);
+    border-radius: 18px;
+    box-shadow:
+        var(--shadow-lg),
+        inset 0 1px 0 var(--glass-highlight);
+    opacity: 0;
+    pointer-events: none;
     transform: translateY(-120%);
+    transition:
+        opacity 0.2s var(--ease-out-expo),
+        transform 0.28s var(--ease-spring);
     padding: 8px 10px;
+}
+#find[style*="pointer-events: auto"] {
+    opacity: 1;
 }
 .find_h {
     background-color: var(--hover-color);
@@ -323,11 +375,11 @@ body .hover_b {
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 40px;
+    height: 42px;
     padding: 4px 6px;
-    border-radius: 14px;
+    border-radius: 20px;
     background: var(--surface-glass);
-    backdrop-filter: blur(20px) saturate(175%);
+    backdrop-filter: blur(22px) saturate(185%);
     border: 1px solid var(--glass-border);
     box-shadow:
         var(--shadow),
@@ -338,7 +390,7 @@ body .hover_b {
 #bottoms > * {
     display: flex;
     align-items: center;
-    border-radius: var(--border-radius);
+    border-radius: 999px;
     overflow: hidden;
     transition: var(--transition);
 }
@@ -363,9 +415,10 @@ select {
 
 #tabs {
     display: flex;
+    gap: 4px;
     margin: 0;
     padding: 0;
-    overflow-x: scroll;
+    overflow-x: auto;
 }
 #tabs::-webkit-scrollbar {
     display: none;
@@ -381,7 +434,7 @@ select {
     position: sticky;
     left: 0;
     z-index: 3;
-    border-radius: var(--border-radius);
+    border-radius: 999px;
     overflow: hidden;
 }
 #buttons > div:hover {
@@ -395,10 +448,14 @@ select {
     flex: 1;
     max-width: 200px;
     justify-content: space-between;
-    transition: var(--transition);
+    transition:
+        background-color var(--transition),
+        border-color var(--transition),
+        box-shadow var(--transition),
+        transform 0.2s var(--ease-spring);
     position: relative;
-    border-radius: 10px;
-    padding-inline: 4px;
+    border-radius: 999px;
+    padding-inline: 6px;
     border: 1px solid transparent;
     overflow: hidden;
 }
@@ -407,18 +464,18 @@ select {
     border-color: var(--border-subtle);
 }
 .tab_focus {
-    background-color: var(--surface);
-    border-color: color-mix(
+    background-color: color-mix(
         in srgb,
-        var(--emphasis-color) 32%,
-        var(--border-subtle)
+        var(--surface) 88%,
+        var(--font-color) 6%
     );
+    border-color: color-mix(in srgb, var(--font-color) 24%, transparent);
     box-shadow:
         var(--shadow-sm),
-        inset 0 -2px 0 var(--emphasis-color);
+        inset 0 1px 0 var(--glass-highlight);
 }
 .tab_small {
-    max-width: 32px !important;
+    max-width: 34px !important;
 }
 .tab_gray > img {
     filter: grayscale(1);
@@ -451,12 +508,22 @@ select {
     width: 20px !important;
     height: 20px !important;
     flex-shrink: 0;
-    background: none;
+    background: transparent;
     border: none;
-    border-radius: 4px;
-    transition: var(--transition);
+    outline: none !important;
+    border-radius: 999px !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition:
+        background-color var(--transition),
+        box-shadow var(--transition),
+        transform 0.2s var(--ease-spring);
     margin: 2px;
     padding: 0;
+}
+.b_tab > button:active {
+    transform: scale(0.88) translateZ(0);
 }
 
 /* 以图搜图工作台（Image Search Studio） */
@@ -468,15 +535,39 @@ select {
     flex-direction: column;
     gap: 14px;
     padding: 14px 16px 16px;
-    background:
-        radial-gradient(
-            circle at 12% 10%,
-            color-mix(in srgb, var(--emphasis-color) 11%, transparent),
-            transparent 48%
-        ),
-        var(--bg);
+    background: var(--bg);
     overflow: auto;
     animation: punPageFadeIn 0.24s var(--ease-out-expo);
+}
+
+#img_search_studio .pun-btn-primary {
+    background: linear-gradient(
+        180deg,
+        rgba(28, 28, 32, 0.92),
+        rgba(14, 14, 18, 0.96)
+    ) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    outline: none !important;
+    box-shadow:
+        var(--shadow),
+        inset 0 1px 0 rgba(255, 255, 255, 0.26) !important;
+    transition:
+        filter var(--transition),
+        box-shadow var(--transition),
+        transform 0.22s var(--ease-spring) !important;
+}
+
+#img_search_studio .pun-btn-primary:hover:not(:disabled) {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+    box-shadow:
+        var(--shadow-lg),
+        inset 0 1px 0 rgba(255, 255, 255, 0.34) !important;
+}
+
+#img_search_studio .pun-btn-primary:active:not(:disabled) {
+    transform: scale(0.95) translateZ(0);
 }
 
 .ims_header {
@@ -501,8 +592,8 @@ select {
 
 .ims_head_btn {
     height: 34px !important;
-    padding-inline: 13px !important;
-    border-radius: 10px !important;
+    padding-inline: 15px !important;
+    border-radius: 999px !important;
     display: inline-flex !important;
     align-items: center !important;
     gap: 6px !important;
@@ -518,10 +609,39 @@ select {
 .ims_icon_btn {
     width: 34px !important;
     height: 34px !important;
-    border-radius: 10px !important;
+    border-radius: 999px !important;
+    background: var(--surface-glass) !important;
+    backdrop-filter: blur(18px) saturate(180%);
+    border: 1px solid var(--glass-border) !important;
+    outline: none !important;
+    box-shadow:
+        var(--shadow-sm),
+        inset 0 1px 0 var(--glass-highlight);
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
+    transition:
+        background-color var(--transition),
+        border-color var(--transition),
+        box-shadow var(--transition),
+        transform 0.22s var(--ease-spring) !important;
+}
+
+.ims_icon_btn:hover:not(:disabled) {
+    background: var(--hover-color) !important;
+    border-color: color-mix(
+        in srgb,
+        var(--font-color) 24%,
+        transparent
+    ) !important;
+    box-shadow:
+        var(--shadow),
+        inset 0 1px 0 var(--glass-highlight);
+    transform: translateY(-1px);
+}
+
+.ims_icon_btn:active:not(:disabled) {
+    transform: scale(0.92) translateZ(0);
 }
 
 .ims_body {
@@ -545,6 +665,13 @@ select {
     width: 270px;
     flex-shrink: 0;
     padding: 12px;
+    border-radius: 22px;
+    background: var(--surface-glass);
+    backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid var(--glass-border);
+    box-shadow:
+        var(--shadow),
+        inset 0 1px 0 var(--glass-highlight);
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -555,7 +682,7 @@ select {
     flex: 1;
     min-height: 170px;
     max-height: 340px;
-    border-radius: 11px;
+    border-radius: 14px;
     overflow: hidden;
     display: flex;
     align-items: center;
@@ -591,22 +718,28 @@ select {
     border: 1px solid var(--border-subtle);
     transition:
         border-color var(--transition),
+        background-color var(--transition),
         box-shadow var(--transition);
 }
 
 .ims_preview_stage.empty {
     cursor: pointer;
-    border: 1.5px dashed
-        color-mix(in srgb, var(--emphasis-color) 42%, var(--border-color));
-    background-image: radial-gradient(
-        circle at 50% 35%,
-        color-mix(in srgb, var(--emphasis-color) 11%, transparent),
-        transparent 72%
-    );
+    border: 1.5px dashed var(--border-color);
+    background-color: color-mix(in srgb, var(--surface-glass) 72%, transparent);
+    background-image: none;
+    backdrop-filter: blur(14px) saturate(160%);
+    box-shadow: inset 0 1px 0 var(--glass-highlight);
 }
 .ims_preview_stage.empty:hover {
-    border-color: var(--emphasis-color);
-    box-shadow: 0 0 0 3px var(--accent-soft);
+    border-color: color-mix(in srgb, var(--font-color) 36%, transparent);
+    background-color: color-mix(
+        in srgb,
+        var(--surface-glass) 88%,
+        var(--font-color) 5%
+    );
+    box-shadow:
+        inset 0 1px 0 var(--glass-highlight),
+        0 0 0 3px color-mix(in srgb, var(--font-color) 8%, transparent);
 }
 .ims_empty_prompt {
     display: none;
@@ -617,15 +750,18 @@ select {
     padding: 18px;
 }
 .ims_empty_icon {
-    width: 44px;
-    height: 44px;
-    border-radius: 13px;
+    width: 48px;
+    height: 48px;
+    border-radius: 999px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: var(--accent-soft);
-    border: 1px solid color-mix(in srgb, var(--emphasis-color) 28%, transparent);
-    box-shadow: 0 4px 14px var(--accent-glow);
+    background: var(--surface-glass);
+    backdrop-filter: blur(16px) saturate(180%);
+    border: 1px solid var(--glass-border);
+    box-shadow:
+        var(--shadow-sm),
+        inset 0 1px 0 var(--glass-highlight);
 }
 .ims_empty_icon > .icon {
     width: 22px;
@@ -633,8 +769,28 @@ select {
 }
 
 .ims_preview_stage.drag-over {
-    border-color: var(--emphasis-color);
-    box-shadow: 0 0 0 3px var(--accent-soft);
+    border-color: color-mix(in srgb, var(--font-color) 42%, transparent);
+    box-shadow:
+        inset 0 1px 0 var(--glass-highlight),
+        0 0 0 3px color-mix(in srgb, var(--font-color) 10%, transparent);
+}
+
+.ims_meta_pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.35;
+    font-family: var(--monospace);
+    background: var(--surface-glass);
+    backdrop-filter: blur(14px) saturate(165%);
+    color: var(--font-color-l);
+    border: 1px solid var(--border-subtle);
+    box-shadow: inset 0 1px 0 var(--glass-highlight);
+    white-space: nowrap;
 }
 
 .ims_preview_img {
@@ -690,13 +846,13 @@ select {
     0%,
     100% {
         box-shadow:
-            inset 0 0 0 1.5px rgba(56, 189, 248, 0.72),
-            inset 0 0 20px rgba(59, 130, 246, 0.24);
+            inset 0 0 0 1.5px rgba(255, 255, 255, 0.56),
+            inset 0 0 18px rgba(255, 255, 255, 0.16);
     }
     50% {
         box-shadow:
-            inset 0 0 0 2px rgba(167, 139, 250, 0.82),
-            inset 0 0 32px rgba(56, 189, 248, 0.34);
+            inset 0 0 0 2px rgba(255, 255, 255, 0.9),
+            inset 0 0 28px rgba(242, 242, 245, 0.28);
     }
 }
 
@@ -719,12 +875,12 @@ select {
     position: absolute;
     inset: 0;
     background-image:
-        radial-gradient(rgba(255, 255, 255, 0.28) 1px, transparent 1px),
+        radial-gradient(rgba(255, 255, 255, 0.34) 1px, transparent 1px),
         linear-gradient(
             125deg,
-            rgba(56, 189, 248, 0.14),
-            rgba(139, 92, 246, 0.14) 50%,
-            rgba(16, 185, 129, 0.12)
+            rgba(255, 255, 255, 0.12),
+            rgba(218, 218, 222, 0.06) 50%,
+            rgba(255, 255, 255, 0.14)
         );
     background-size:
         16px 16px,
@@ -742,15 +898,15 @@ select {
     background: linear-gradient(
         180deg,
         transparent 0%,
-        rgba(139, 92, 246, 0.12) 22%,
-        rgba(56, 189, 248, 0.36) 43%,
+        rgba(255, 255, 255, 0.14) 22%,
+        rgba(245, 245, 248, 0.5) 44%,
         rgba(255, 255, 255, 0.98) 50%,
-        rgba(56, 189, 248, 0.36) 57%,
-        rgba(16, 185, 129, 0.12) 78%,
+        rgba(245, 245, 248, 0.5) 56%,
+        rgba(255, 255, 255, 0.14) 78%,
         transparent 100%
     );
-    filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.85))
-        drop-shadow(0 0 20px rgba(139, 92, 246, 0.5));
+    filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.88))
+        drop-shadow(0 0 18px rgba(215, 215, 220, 0.45));
     will-change: transform, opacity;
     animation: imsScanBidirectional 2.2s cubic-bezier(0.45, 0.05, 0.55, 0.95)
         infinite;
@@ -765,14 +921,43 @@ select {
 .ims_action_btn {
     flex: 1 1 auto;
     height: 32px !important;
-    padding-inline: 10px !important;
-    border-radius: 9px !important;
+    padding-inline: 12px !important;
+    border-radius: 999px !important;
+    background: var(--surface-glass) !important;
+    backdrop-filter: blur(16px) saturate(175%);
+    border: 1px solid var(--glass-border) !important;
+    outline: none !important;
+    box-shadow:
+        var(--shadow-sm),
+        inset 0 1px 0 var(--glass-highlight);
     font-size: 12px !important;
     font-weight: 500 !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
     gap: 5px !important;
+    transition:
+        background-color var(--transition),
+        border-color var(--transition),
+        box-shadow var(--transition),
+        transform 0.22s var(--ease-spring) !important;
+}
+
+.ims_action_btn:hover:not(:disabled) {
+    background: var(--hover-color) !important;
+    border-color: color-mix(
+        in srgb,
+        var(--font-color) 24%,
+        transparent
+    ) !important;
+    box-shadow:
+        var(--shadow),
+        inset 0 1px 0 var(--glass-highlight);
+    transform: translateY(-1px);
+}
+
+.ims_action_btn:active:not(:disabled) {
+    transform: scale(0.95) translateZ(0);
 }
 
 .ims_action_btn > .icon {
@@ -789,7 +974,14 @@ select {
 }
 
 .ims_status_banner {
-    padding: 12px 14px;
+    padding: 12px 15px;
+    border-radius: 22px;
+    background: var(--surface-glass);
+    backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid var(--glass-border);
+    box-shadow:
+        var(--shadow),
+        inset 0 1px 0 var(--glass-highlight);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -799,34 +991,46 @@ select {
 }
 
 .ims_status_banner[data-tone="loading"] {
-    border-color: color-mix(in srgb, var(--emphasis-color) 36%, transparent);
+    border-color: color-mix(in srgb, var(--font-color) 26%, transparent);
 }
 
 .ims_status_banner[data-tone="success"] {
-    border-color: color-mix(in srgb, var(--success) 38%, transparent);
+    border-color: color-mix(in srgb, var(--success) 34%, var(--glass-border));
 }
 
 .ims_status_banner[data-tone="error"] {
-    border-color: color-mix(in srgb, var(--danger) 42%, transparent);
+    border-color: color-mix(in srgb, var(--danger) 36%, var(--glass-border));
+}
+
+#img_search_studio .pun-progress-track {
+    background-color: color-mix(in srgb, var(--font-color) 8%, transparent);
+    border: 1px solid var(--border-subtle);
+}
+
+#img_search_studio .ims_progress_fill,
+#img_search_studio .pun-progress-fill {
+    background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--font-color) 62%, transparent),
+        var(--font-color)
+    );
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 .ims_status_dot {
     width: 8px;
     height: 8px;
     border-radius: 999px;
-    background: var(--emphasis-color);
-    box-shadow: 0 0 8px var(--accent-glow);
+    background: var(--font-color);
     flex-shrink: 0;
 }
 
 .ims_status_banner[data-tone="success"] .ims_status_dot {
     background: var(--success);
-    box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
 }
 
 .ims_status_banner[data-tone="error"] .ims_status_dot {
     background: var(--danger);
-    box-shadow: 0 0 8px rgba(239, 68, 68, 0.5);
 }
 
 .ims_status_title {
@@ -843,10 +1047,36 @@ select {
 
 .ims_mini_btn {
     height: 28px !important;
-    padding-inline: 10px !important;
-    border-radius: 8px !important;
+    padding-inline: 11px !important;
+    border-radius: 999px !important;
+    background: var(--surface-glass) !important;
+    backdrop-filter: blur(16px) saturate(175%);
+    border: 1px solid var(--glass-border) !important;
+    outline: none !important;
+    box-shadow:
+        var(--shadow-sm),
+        inset 0 1px 0 var(--glass-highlight);
     font-size: 12px !important;
     font-weight: 500 !important;
+    transition:
+        background-color var(--transition),
+        border-color var(--transition),
+        box-shadow var(--transition),
+        transform 0.22s var(--ease-spring) !important;
+}
+
+.ims_mini_btn:hover:not(:disabled) {
+    background: var(--hover-color) !important;
+    border-color: color-mix(
+        in srgb,
+        var(--font-color) 24%,
+        transparent
+    ) !important;
+    transform: translateY(-1px);
+}
+
+.ims_mini_btn:active:not(:disabled) {
+    transform: scale(0.94) translateZ(0);
 }
 
 .ims_engine_grid {
@@ -858,12 +1088,15 @@ select {
 .ims_engine_card {
     width: 100% !important;
     height: auto !important;
-    padding: 12px 13px !important;
-    border-radius: 13px !important;
-    background-color: var(--surface) !important;
-    border: 1px solid var(--border-subtle) !important;
+    padding: 13px 14px !important;
+    border-radius: 18px !important;
+    background-color: var(--surface-glass) !important;
+    backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid var(--glass-border) !important;
     outline: none !important;
-    box-shadow: var(--shadow-sm);
+    box-shadow:
+        var(--shadow-sm),
+        inset 0 1px 0 var(--glass-highlight);
     display: flex !important;
     flex-direction: column !important;
     align-items: flex-start !important;
@@ -871,7 +1104,7 @@ select {
     text-align: left !important;
     cursor: pointer;
     transition:
-        transform var(--transition),
+        transform 0.24s var(--ease-spring),
         border-color var(--transition),
         box-shadow var(--transition),
         background-color var(--transition) !important;
@@ -879,28 +1112,51 @@ select {
 
 .ims_engine_card:hover {
     transform: translateY(-2px);
+    background-color: color-mix(
+        in srgb,
+        var(--surface-glass) 88%,
+        var(--font-color) 6%
+    ) !important;
     border-color: color-mix(
         in srgb,
-        var(--emphasis-color) 42%,
+        var(--font-color) 26%,
         transparent
     ) !important;
-    box-shadow: var(--shadow);
+    box-shadow:
+        var(--shadow),
+        inset 0 1px 0 var(--glass-highlight);
+}
+
+.ims_engine_card:active {
+    transform: scale(0.97) translateZ(0);
 }
 
 .ims_engine_card.active {
-    border-color: var(--emphasis-color) !important;
+    background-color: color-mix(
+        in srgb,
+        var(--surface) 88%,
+        var(--font-color) 6%
+    ) !important;
+    border-color: color-mix(
+        in srgb,
+        var(--font-color) 34%,
+        transparent
+    ) !important;
     box-shadow:
         var(--shadow),
-        0 0 0 2px var(--accent-soft);
+        inset 0 1px 0 var(--glass-highlight),
+        0 0 0 2px color-mix(in srgb, var(--font-color) 10%, transparent);
 }
 
 .ims_engine_card.done .ims_engine_status {
     background: color-mix(in srgb, var(--success) 16%, transparent);
+    border-color: color-mix(in srgb, var(--success) 28%, transparent);
     color: var(--success);
 }
 
 .ims_engine_card.error .ims_engine_status {
     background: color-mix(in srgb, var(--danger) 15%, transparent);
+    border-color: color-mix(in srgb, var(--danger) 28%, transparent);
     color: var(--danger);
 }
 
@@ -920,9 +1176,10 @@ select {
 .ims_engine_status {
     font-size: 11px;
     font-weight: 600;
-    padding: 2px 7px;
+    padding: 2px 8px;
     border-radius: 999px;
-    background: var(--surface-2);
+    background: color-mix(in srgb, var(--font-color) 6%, transparent);
+    border: 1px solid var(--border-subtle);
     color: var(--font-color-l);
     font-family: var(--monospace);
     white-space: nowrap;
@@ -936,9 +1193,30 @@ select {
 }
 
 .b_tab > button > .icon {
-    width: 20px;
+    width: 14px;
+    height: 14px;
 }
 
 .b_tab > button:hover {
-    box-shadow: var(--shadow);
+    background-color: var(--hover-color);
+    box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+
+@media (prefers-color-scheme: dark) {
+    #img_search_studio .pun-btn-primary {
+        background: linear-gradient(
+            180deg,
+            rgba(255, 255, 255, 0.94),
+            rgba(234, 234, 240, 0.9)
+        ) !important;
+        color: #111114 !important;
+        border-color: rgba(255, 255, 255, 0.65) !important;
+        box-shadow:
+            var(--shadow),
+            inset 0 1px 0 #ffffff !important;
+    }
+
+    #img_search_studio .ims_head_btn > .icon {
+        filter: brightness(0) !important;
+    }
 }

@@ -173,7 +173,10 @@ function initRecord() {
     if (cursorHighlightOn) recorderMouseEl.style.display = "flex";
 
     const mouseStyle = document.createElement("style");
-    mouseStyle.innerHTML = `.mouse{${(store.get("录屏.提示.光标.样式") || "").replaceAll(";", " !important;")}}`;
+    const safeCursorStyle = (store.get("录屏.提示.光标.样式") || "")
+        .replace(/[{}]/g, "")
+        .replaceAll(";", " !important;");
+    mouseStyle.textContent = `.mouse{${safeCursorStyle}}`;
     document.body.appendChild(mouseStyle);
 }
 

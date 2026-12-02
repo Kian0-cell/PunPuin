@@ -1,7 +1,11 @@
 const fs = require("node:fs") as typeof import("fs");
 
 import type { setting } from "../../src/ShareTypes";
-import { safeJSONParse } from "../utils";
+import {
+    BLOCKED_OBJECT_KEYS,
+    safeJSONParse,
+    sanitizeObjectDeep,
+} from "../utils";
 import { xget, xset } from "./parse";
 import type { GetValue, SettingPath } from "./renderStore";
 
@@ -14,15 +18,23 @@ type StringSettingPath = {
 }[SettingPath];
 
 function deepMerge(target: data, source: data): data {
-    const result = { ...target };
-    for (const key in source) {
+    const result: data = {};
+    for (const key of Object.keys(target)) {
+        if (BLOCKED_OBJECT_KEYS.has(key)) continue;
+        result[key] = target[key];
+    }
+    for (const key of Object.keys(source)) {
+        if (BLOCKED_OBJECT_KEYS.has(key)) continue;
+        const hasTarget = Object.hasOwn(target, key);
+        const targetVal = hasTarget ? target[key] : undefined;
+        const sourceVal = source[key];
         if (
-            source[key]?.constructor === Object &&
-            target[key]?.constructor === Object
+            sourceVal?.constructor === Object &&
+            targetVal?.constructor === Object
         ) {
-            result[key] = deepMerge(target[key] as data, source[key] as data);
-        } else if (target[key] === undefined) {
-            result[key] = source[key];
+            result[key] = deepMerge(targetVal as data, sourceVal as data);
+        } else if (!hasTarget || targetVal === undefined) {
+            result[key] = sourceVal;
         }
     }
     return result;
@@ -59,12 +71,22 @@ class Store {
         } catch (error) {
             this.init();
         }
-        return safeJSONParse<data>(str, {});
+        return sanitizeObjectDeep(safeJSONParse<data>(str, {}));
     }
 
     private setStore(data: data) {
         this.data = data;
-        fs.writeFileSync(this.configPath, JSON.stringify(data, null, 2));
+        const content = JSON.stringify(data, null, 2);
+        const tmpPath = `${this.configPath}.tmp`;
+        try {
+            fs.writeFileSync(tmpPath, content);
+            fs.renameSync(tmpPath, this.configPath);
+        } catch {
+            try {
+                if (fs.existsSync(tmpPath)) fs.rmSync(tmpPath, { force: true });
+            } catch {}
+            fs.writeFileSync(this.configPath, content);
+        }
     }
 
     path() {
@@ -118,7 +140,8 @@ class Store {
         return deepMerge(store, this.defaultData);
     }
     setAll(data: data) {
-        this.setStore(data);
+        if (!data || typeof data !== "object" || Array.isArray(data)) return;
+        this.setStore(sanitizeObjectDeep(data));
     }
 }
 
